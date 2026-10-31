@@ -1,0 +1,62 @@
+# Examples from the COM315 session
+
+These notes expand on the examples in the COM315 slides. They focus on the request context, endpoint behavior, and AWS documentation behind each scenario. The presentation is the source for the scenario setup; the linked AWS references provide further technical background.
+
+## 1. Unexpected identities: unsigned S3 bootstrap download
+
+**Slide scenario.** An EC2 instance in a private subnet has an instance profile belonging to the organization's AWS account. It downloads a bootstrap artifact from S3 through a gateway endpoint with an organization-scoped endpoint policy. An AWS CLI download works, but a direct `curl https://example-bucket.s3.amazonaws.com/bootstrap.sh` returns 403.
+
+**Why the requests differ.** The AWS CLI normally obtains credentials from its provider chain and signs the request. A plain `curl` invocation does not automatically obtain the instance profile credentials or sign the request. If the URL does not itself carry authorization, the HTTP request is anonymous, so there is no organization principal context to satisfy `aws:PrincipalOrgID`. The instance's role and network location do not automatically become the request's signing identity.
+
+**What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The slide's preferred approach is to use a properly signed download rather than broadly exempt anonymous requests.
+
+**AWS references**
+- [S3 request authentication](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html)
+- [AWS CLI credential provider chain](https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-configure.html)
+- [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
+
+## 2. Unexpected identities: external container registry and S3 presigned URLs
+
+**Slide scenario.** An ECS workload in a private subnet uses VPC endpoints for Amazon S3, ECR API (`ecr.api`), and ECR Docker Registry (`ecr.dkr`), with endpoint policies scoped to identities and resources belonging to the AWS Organization. Approved ECR repositories and required S3 image-layer resources are accounted for. An image pull from an external registry, such as quay.io, fails after the S3 endpoint's principal scope is tightened.
+
+**Why the request may differ.** The slide describes an external registry that serves image content through S3 presigned URLs. The signature embedded in a presigned URL represents the credentials used to generate that URL, not automatically the ECS task execution role. If the download traverses the S3 endpoint, the endpoint policy evaluates the S3 request context associated with that signed URL. A principal restricted to the organization's identities may reject it.
+
+**Boundary of the example.** This is a scenario-specific dependency, not a claim that every external registry uses S3 or that all external image pulls traverse the VPC's S3 endpoint. The registry's delivery path and the actual network route matter.
+
+**AWS references**
+- [S3 presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
+- [Amazon ECR VPC endpoints](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
+- [S3 gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html)
+- [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
+
+### How ECR pull-through cache changes the policy requirements
+
+This example assumes a **direct pull** from the external registry, not an ECR pull-through cache. If the team instead configures an Amazon ECR pull-through cache rule for a supported upstream registry, the workload pulls from a repository URI in **its own ECR private registry**. Amazon ECR retrieves and caches the upstream image, so the workload no longer needs to make the same direct registry download request or follow that registry's S3 presigned URL. This changes the requests that traverse the workload VPC's endpoints.
+
+For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker Registry (`ecr.dkr`) requests can be scoped to approved organizational principals and the relevant repositories in its ECR registry, subject to the actions and resource types each endpoint supports. The **S3 endpoint policy** still needs to allow the AWS-owned S3 image-layer resources used by ECR (`arn:aws:s3:::prod-<region>-starport-layer-bucket/*` (replace `<region>` with the AWS Region, for example `us-east-1`)). A blanket resource-organization condition without an appropriate exception could break ECR image-layer downloads, even though the cached ECR repository belongs to the organization. The external registry's S3 signing identity is no longer the identity involved in a direct download through the workload's S3 endpoint.
+
+**AWS references**
+- [Sync an upstream registry with Amazon ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html)
+- [Amazon ECR VPC endpoints and first-pull considerations](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
+- [Using VPC endpoint policies to control Amazon ECR access](https://aws.amazon.com/blogs/containers/using-vpc-endpoint-policies-to-control-amazon-ecr-access/)
+
+## 3. Unexpected network paths: API Gateway private DNS
+
+**Slide scenario.** An application in the US and an equivalent deployment in an APAC Region both call an internal private API owned by the organization and a partner's public Regional API Gateway fulfillment API. Both environments have recently introduced scoped `execute-api` interface VPC endpoints with private DNS enabled. The internal API works, and the APAC deployment can still reach its partner API, but the US deployment's requests to the partner API's default `execute-api` hostname fail.
+
+**Why the regional difference matters.** API Gateway's default Regional hostnames include the API's Region, for example `{api-id}.execute-api.us-east-1.amazonaws.com` versus `{api-id}.execute-api.ap-southeast-2.amazonaws.com`. An `execute-api` interface endpoint with private DNS enabled changes how the standard service hostname for **that endpoint's Region** resolves inside the VPC. It does not automatically override every `execute-api` hostname in every AWS Region.
+
+In the slide's example, the failure is consistent with the US application calling a public API in the same Region as its private-DNS-enabled `execute-api` endpoint. The hostname resolves to the private endpoint, so the request follows a path intended for private APIs instead of reaching the partner's public API. If the APAC application calls a public API in a **different Region** from its local `execute-api` endpoint, that public hostname may continue resolving normally. This explains how apparently identical VPC endpoint configurations can produce different outcomes depending on **which Regional API hostname each deployment calls**.
+
+**Important distinction.** The slide notes establish that APAC works and the US deployment fails, but do not yet specify the partner API's exact Region or hostname in each environment. The same-Region versus cross-Region explanation is a plausible mechanism to validate against those hostnames, not a confirmed fact from the slides. If both deployments call public APIs in the same Region as their respective endpoints using default hostnames, this difference alone would not explain the outcome.
+
+**What this illustrates.** Endpoint private DNS is Regional, and the destination API's hostname matters. Before attributing a failure to an endpoint policy, establish which Regional hostname was requested and whether it resolved to the local private endpoint.
+
+**AWS references**
+- [Create a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html)
+- [Invoke a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-api-test-invoke-url.html)
+- [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
+
+---
+
+These are session companion explanations, not complete policy templates. For broader documentation, see [AWS official references](aws-references.md).
