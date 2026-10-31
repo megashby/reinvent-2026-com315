@@ -4,13 +4,15 @@ AWS VPC endpoints are not interchangeable. This session concentrates on scoped e
 
 ## The five VPC endpoint types
 
-| Type | What it connects to | Connectivity model | What to remember for COM315 |
-| --- | --- | --- | --- |
-| **Gateway** | Amazon S3 and DynamoDB | Route-table target | Does **not** use AWS PrivateLink; endpoint policies are supported. |
-| **Interface** | Supported AWS services, AWS Marketplace/partner services, and custom endpoint services | Private endpoint network interfaces and DNS | The main PrivateLink model for AWS service API access; endpoint-policy support and condition-key behavior vary by service. |
-| **Gateway Load Balancer** | Appliance services behind a Gateway Load Balancer | Route-table traffic steering | Built for transparent network inspection; not a substitute for API-level authorization controls. |
-| **Resource** | Specific VPC resources exposed through resource configurations, such as IP or DNS targets | Private endpoint connectivity to a resource | Useful for direct TCP resource access; don't assume AWS API endpoint-policy examples apply. |
-| **Service network** | A VPC Lattice service network and its associated services/resources | One endpoint can access multiple associated services/resources | Powered by PrivateLink, but authorization and connectivity are governed by the relevant VPC Lattice and endpoint mechanisms, not simply by copying S3 endpoint policy patterns. |
+| Type | What it connects to | Connectivity model | VPC endpoint policies (COM315 relevance) | Other security controls and considerations |
+| --- | --- | --- | --- | --- |
+| **Gateway** | Amazon S3 and DynamoDB | Route-table target | **Yes — in scope.** Supports endpoint policies for S3 and DynamoDB requests. | Route-table association determines which subnets use the endpoint; IAM and service resource policies remain applicable. S3 bucket policies can restrict access by endpoint/VPC context. |
+| **Interface** | Supported AWS services, AWS Marketplace/partner services, and custom endpoint services | Private endpoint network interfaces and DNS | **Yes, for supported AWS services — in scope.** Not all AWS services support endpoint policies; non-AWS endpoint services do not gain AWS API authorization policies. | Endpoint ENI security groups restrict network traffic; private DNS influences request paths. IAM and service resource policies still apply. For custom services, provider-side authorization is separate. |
+| **Gateway Load Balancer** | Appliance services behind a Gateway Load Balancer | Route-table traffic steering | **No — out of scope.** Not an AWS API endpoint-policy enforcement point. | Route tables steer traffic through network appliances, where inspection/filtering is enforced; security depends on appliance and network configuration. |
+| **Resource** | Specific VPC resources exposed through resource configurations, such as IP or DNS targets | Private endpoint connectivity to a resource | **No — out of scope.** AWS API-style endpoint policies are not the resource access control mechanism. | Resource configuration associations and network controls, including security groups and resource-gateway connectivity, govern reachability; application/database authentication remains relevant. |
+| **Service network** | A VPC Lattice service network and its associated services/resources | One endpoint can access multiple associated services/resources | **No — out of scope for COM315's AWS API endpoint-policy patterns.** VPC Lattice auth policies are distinct from VPC endpoint policies. | Service-network/service associations, endpoint security groups, and VPC Lattice service-network/service auth policies can control access. Service-network auth policies do **not** apply to resource configurations. |
+
+**Scope of the policy column:** “Yes” means the endpoint type supports VPC endpoint policies for relevant AWS service API requests, not that every service, action, or condition key supports them. Endpoint policies are an additional authorization layer, not a replacement for IAM or resource policies. See [AWS endpoint policy considerations](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html).
 
 **Important distinction:** AWS describes **five** VPC endpoint types. All except **gateway endpoints** are powered by AWS PrivateLink. A *service-network endpoint* is an actual VPC endpoint type; a *VPC association* to a Lattice service network is a different connectivity mechanism.
 
