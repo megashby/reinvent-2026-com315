@@ -3,6 +3,7 @@
 Curated starting points for COM315. Confirm service-specific support and current behavior in the linked documentation before implementing controls.
 
 ## VPC endpoints and PrivateLink
+- [Understanding the five VPC endpoint types, including VPC Lattice](endpoint-types.md) — gateway, interface, Gateway Load Balancer, resource, and service-network endpoints; how PrivateLink fits in.
 - [Control access to VPC endpoints using endpoint policies](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)
 - [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
 - [Share your services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html)
