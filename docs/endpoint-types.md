@@ -31,4 +31,3 @@ This session does **not** attempt to teach VPC Lattice routing, service-network 
 - [Manage VPC Lattice service network associations](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-associations.html): distinguishes VPC associations from service-network VPC endpoints.
 - [AWS PrivateLink FAQs](https://aws.amazon.com/privatelink/faqs/): explicitly identifies the five endpoint types and which use PrivateLink.
 
-> **Scope note:** This is a conceptual comparison, not a feature-support matrix. Before using any endpoint-policy condition key, validate support for the endpoint type, service, and request context.
