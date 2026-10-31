@@ -42,29 +42,6 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 - [Invoke a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-api-test-invoke-url.html)
 - [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
 
-## 4. Custom PrivateLink integrations: resource endpoints and VPC Lattice
-
-**Slide scenario (draft).** The architecture contrasts a client VPC accessing resources such as RDS, IP targets, or DNS targets through a resource endpoint and resource gateway, with a service-network design using VPC Lattice and a VPC association.
-
-**Key distinction.** Resource endpoints and service-network endpoints are different VPC endpoint types from the AWS service API interface endpoints discussed in the endpoint-policy examples. Do not assume that an AWS API endpoint policy is the access-control mechanism for these connectivity patterns. The slide calls out resource gateway configuration, security groups, and VPC Lattice authorization as relevant controls. A VPC association to a service network is also distinct from creating a service-network VPC endpoint.
-
-**Status.** The deck currently contains an architecture comparison but not a complete request/failure narrative. This section should be refined once the whiteboarding example is finalized.
-
-**AWS references**
-- [VPC endpoint types](https://docs.aws.amazon.com/vpc/latest/privatelink/concepts.html)
-- [VPC Lattice service networks](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-networks.html)
-- [Access service networks through PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-service-networks.html)
-- [Endpoint types comparison](endpoint-types.md)
-
-## 5. Shared environments
-
-**Slide status: outline only.** The deck names a multitenant/shared VPC example, with Kenneth identified on the slide, but does not yet provide the request flow, policy example, or outcome. This section is reserved for the agreed scenario rather than presenting an invented implementation.
-
-**Relevant starting points**
-- [VPC sharing](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-sharing.html)
-- [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
-- [VPC endpoint policy controls](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-access.html)
-
 ---
 
 These are session companion explanations, not complete policy templates. For broader documentation, see [AWS official references](aws-references.md).
