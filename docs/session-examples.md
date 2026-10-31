@@ -42,11 +42,15 @@ For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker
 
 ## 3. Unexpected network paths: API Gateway private DNS
 
-**Slide scenario.** An application calls an internal private API and a partner's public Regional API Gateway API. After adding an `execute-api` interface endpoint with private DNS enabled, the internal API works but requests to the partner API's default `execute-api` hostname fail.
+**Slide scenario.** An application in the US and an equivalent deployment in an APAC Region both call an internal private API owned by the organization and a partner's public Regional API Gateway fulfillment API. Both environments have recently introduced scoped `execute-api` interface VPC endpoints with private DNS enabled. The internal API works, and the APAC deployment can still reach its partner API, but the US deployment's requests to the partner API's default `execute-api` hostname fail.
 
-**Why the network path changes.** Enabling private DNS for the `execute-api` endpoint changes name resolution for the service's standard hostname within the VPC. A request intended for a public API Gateway endpoint can instead resolve to the private interface endpoint. API Gateway documents that with private DNS enabled on the VPC endpoint, you cannot access public APIs through their default `execute-api` endpoints from that VPC. The endpoint policy is not necessarily the source of the failure: DNS and endpoint routing can change which API endpoint receives the request.
+**Why the regional difference matters.** API Gateway's default Regional hostnames include the API's Region, for example `{api-id}.execute-api.us-east-1.amazonaws.com` versus `{api-id}.execute-api.ap-southeast-2.amazonaws.com`. An `execute-api` interface endpoint with private DNS enabled changes how the standard service hostname for **that endpoint's Region** resolves inside the VPC. It does not automatically override every `execute-api` hostname in every AWS Region.
 
-**What this illustrates.** Private DNS configuration can affect unrelated consumers of the same AWS service hostname, even when the application code and target URL have not changed.
+In the slide's example, the failure is consistent with the US application calling a public API in the same Region as its private-DNS-enabled `execute-api` endpoint. The hostname resolves to the private endpoint, so the request follows a path intended for private APIs instead of reaching the partner's public API. If the APAC application calls a public API in a **different Region** from its local `execute-api` endpoint, that public hostname may continue resolving normally. This explains how apparently identical VPC endpoint configurations can produce different outcomes depending on **which Regional API hostname each deployment calls**.
+
+**Important distinction.** The slide notes establish that APAC works and the US deployment fails, but do not yet specify the partner API's exact Region or hostname in each environment. The same-Region versus cross-Region explanation is a plausible mechanism to validate against those hostnames, not a confirmed fact from the slides. If both deployments call public APIs in the same Region as their respective endpoints using default hostnames, this difference alone would not explain the outcome.
+
+**What this illustrates.** Endpoint private DNS is Regional, and the destination API's hostname matters. Before attributing a failure to an endpoint policy, establish which Regional hostname was requested and whether it resolved to the local private endpoint.
 
 **AWS references**
 - [Create a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html)
