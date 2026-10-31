@@ -25,7 +25,7 @@ Private connectivity does not automatically mean restricted access. We'll explor
 
 _Bio coming soon._
 
-**LinkedIn:** _Profile link coming soon._
+**LinkedIn:** [Kenneth Attard](https://www.linkedin.com/in/kenneth-attard/)
 
 </td>
 </tr>
@@ -43,7 +43,7 @@ _Bio coming soon._
 
 _Bio coming soon._
 
-**LinkedIn:** _Profile link coming soon._  
+**LinkedIn:** [Meg Ashby](https://www.linkedin.com/in/margueriteashby227716133/)  
 **GitHub:** [@megashby](https://github.com/megashby)
 
 </td>
