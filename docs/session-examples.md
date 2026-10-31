@@ -17,7 +17,7 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 ## 2. Unexpected identities: external container registry and S3 presigned URLs
 
-**Slide scenario.** An ECS workload in a private subnet uses scoped ECR and S3 endpoints. Approved ECR repositories and required S3 image-layer resources are accounted for. An image pull from an external registry, such as quay.io, fails after the S3 endpoint's principal scope is tightened.
+**Slide scenario.** An ECS workload in a private subnet uses VPC endpoints for Amazon S3, ECR API (`ecr.api`), and ECR Docker Registry (`ecr.dkr`), with endpoint policies scoped to identities and resources belonging to the AWS Organization. Approved ECR repositories and required S3 image-layer resources are accounted for. An image pull from an external registry, such as quay.io, fails after the S3 endpoint's principal scope is tightened.
 
 **Why the request may differ.** The slide describes an external registry that serves image content through S3 presigned URLs. The signature embedded in a presigned URL represents the credentials used to generate that URL, not automatically the ECS task execution role. If the download traverses the S3 endpoint, the endpoint policy evaluates the S3 request context associated with that signed URL. A principal restricted to the organization's identities may reject it.
 
