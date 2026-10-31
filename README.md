@@ -25,7 +25,8 @@ Private connectivity does not automatically mean restricted access. We'll explor
 
 _Bio coming soon._
 
-**LinkedIn:** [Kenneth Attard](https://www.linkedin.com/in/kenneth-attard/)
+**LinkedIn:** [Kenneth Attard](https://www.linkedin.com/in/kenneth-attard/)  
+**GitHub:** [@attak001](https://github.com/attak001)
 
 </td>
 </tr>
