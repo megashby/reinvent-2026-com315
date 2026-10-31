@@ -10,14 +10,11 @@ Private connectivity does not automatically mean restricted access. We'll explor
 
 ## Speakers
 
-### Meg Ashby
-_Bio pending speaker approval._
-
-- [GitHub](https://github.com/megashby)
-- LinkedIn and other links: _to be added_
-
 ### Kenneth Attard
-_Bio and profile links pending speaker approval._
+**Enterprise Architect · Betsson Group**
+
+### Meg Ashby
+**Title to confirm · Abnormal AI**
 
 ## Resources
 
