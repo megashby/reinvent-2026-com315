@@ -10,11 +10,46 @@ Private connectivity does not automatically mean restricted access. We'll explor
 
 ## Speakers
 
+<table>
+<tr>
+<td width="160" valign="top">
+
+<!-- Replace with Kenneth's approved headshot -->
+<img src="https://placehold.co/160x160/png?text=Kenneth+Photo" alt="Placeholder for Kenneth Attard's headshot" width="150">
+
+</td>
+<td valign="top">
+
 ### Kenneth Attard
 **Enterprise Architect, Betsson Group**
 
+_Bio coming soon._
+
+**LinkedIn:** [Kenneth Attard](https://www.linkedin.com/in/kenneth-attard/)  
+**GitHub:** [@attak001](https://github.com/attak001)
+
+</td>
+</tr>
+<tr>
+<td width="160" valign="top">
+
+<!-- Replace with Meg's preferred speaker headshot if different -->
+<img src="https://github.com/megashby.png?size=300" alt="Meg Ashby's GitHub profile photo" width="150">
+
+</td>
+<td valign="top">
+
 ### Meg Ashby
 **Senior Security Engineer, AbnormalAI**
+
+_Bio coming soon._
+
+**LinkedIn:** [Meg Ashby](https://www.linkedin.com/in/margueriteashby227716133/)  
+**GitHub:** [@megashby](https://github.com/megashby)
+
+</td>
+</tr>
+</table>
 
 ## Resources
 
