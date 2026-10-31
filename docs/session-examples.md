@@ -35,13 +35,8 @@ This example assumes a **direct pull** from the external registry, not an ECR pu
 
 For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker Registry (`ecr.dkr`) requests can be scoped to approved organizational principals and the relevant repositories in its ECR registry, subject to the actions and resource types each endpoint supports. The **S3 endpoint policy** still needs to allow the AWS-owned S3 image-layer resources used by ECR (`arn:aws:s3:::prod-<region>-starport-layer-bucket/*` (replace `<region>` with the AWS Region, for example `us-east-1`)). A blanket resource-organization condition without an appropriate exception could break ECR image-layer downloads, even though the cached ECR repository belongs to the organization. The external registry's S3 signing identity is no longer the identity involved in a direct download through the workload's S3 endpoint.
 
-For **IAM and ECR permissions**, the pulling principal needs its ordinary ECR pull permissions plus `ecr:BatchImportUpstreamImage` to import an upstream image when needed, and `ecr:CreateRepository` if the cache repository does not yet exist. The applicable ECR endpoint policy must also not block required ECR requests that traverse it. ECR pull-through cache uses its own service-linked role for the upstream synchronization; don't assume that the workload's task execution role directly signs the upstream registry requests.
-
-**First-pull caveat:** AWS documents that the first pull through a cache rule can require an internet route when using ECR interface VPC endpoints, even though subsequent cached pulls do not. This is a separate connectivity requirement from endpoint-policy authorization.
-
 **AWS references**
 - [Sync an upstream registry with Amazon ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache.html)
-- [IAM permissions for pull-through cache](https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-through-cache-iam.html)
 - [Amazon ECR VPC endpoints and first-pull considerations](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
 - [Using VPC endpoint policies to control Amazon ECR access](https://aws.amazon.com/blogs/containers/using-vpc-endpoint-policies-to-control-amazon-ecr-access/)
 
