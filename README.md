@@ -11,26 +11,16 @@ Private connectivity does not automatically mean restricted access. We'll explor
 ## Speakers
 
 ### Kenneth Attard
-**Enterprise Architect · Betsson Group**
+**Enterprise Architect, Betsson Group**
 
 ### Meg Ashby
-**Title to confirm · Abnormal AI**
+**Senior Security Engineer, AbnormalAI**
 
 ## Resources
 
 - [AWS official documentation and examples](docs/aws-references.md)
 - [Endpoint policy patterns and caveats](docs/endpoint-policy-patterns.md)
 - [Troubleshooting checklist](docs/troubleshooting.md)
-
-## Discussion themes
-
-1. **Unexpected identities** — the identity on a request isn't always the identity you expected.
-2. **Hidden service dependencies** — legitimate dependencies can cross resource boundaries.
-3. **Unexpected network paths** — DNS and routing influence which endpoint a request uses.
-4. **Custom PrivateLink integrations** — consumer and provider boundaries add complexity.
-5. **Shared environments** — different teams and tenants may need different boundaries.
-
-Detailed scenario walkthroughs and solutions will be added after the chalk talk to preserve the live exercises.
 
 ---
 
