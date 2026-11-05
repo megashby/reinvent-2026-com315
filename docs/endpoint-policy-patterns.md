@@ -1,6 +1,6 @@
 # Endpoint policy patterns and caveats
 
-**Design reference, not a universal copy-paste policy.** Start from an observed request inventory and validate service-specific endpoint-policy support. For full illustrative JSON and a test matrix, see [scoped policy examples](scoped-policy-examples.md) (proposed in PR #6).
+**Design reference, not a universal copy-paste policy.** Start from an observed request inventory and validate service-specific endpoint-policy support. For full illustrative JSON and a test matrix, see [PR #6: scoped policy examples](https://github.com/megashby/reinvent-2026-com315/pull/6).
 
 ## What does the default permit?
 
