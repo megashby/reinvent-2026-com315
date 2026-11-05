@@ -19,6 +19,46 @@ Capture these independently:
 
 **Regional endpoint rule of thumb:** when relying on AWS-managed private DNS for an AWS service interface endpoint, verify that the application uses the service's **standard regional hostname for the endpoint's service/Region** (for example `sqs.us-east-1.amazonaws.com` for a typical us-east-1 SQS interface endpoint), rather than a different Region's hostname, a global/legacy alias, or a custom URL. Endpoint-specific VPCE DNS names are an alternative and should be evaluated separately. Some services have special endpoint naming or cross-Region capabilities; consult their documentation instead of assuming one universal hostname pattern.
 
+## Worked diagnostic: SQS workload in us-east-1, queue in us-west-2
+
+**Given:** workload runs in `us-east-1`, an SQS interface endpoint for `com.amazonaws.us-east-1.sqs` exists, and the application calls a queue URL in `us-west-2`.
+
+1. **Check the actual queue URL and SDK Region.** For a queue URL containing `sqs.us-west-2.amazonaws.com`, confirm whether the SDK is configured for `us-west-2` or uses a custom endpoint. Do not assume the `us-east-1` interface endpoint captures this call.
+2. **Inspect the endpoint's service and DNS entries** with the `describe-vpc-endpoints` command below. Its `ServiceName` must match the intended service, and the private-DNS mapping must cover the hostname the client actually uses.
+3. **Resolve both hostnames from inside the workload**:
+
+```bash
+getent ahostsv4 sqs.us-east-1.amazonaws.com
+getent ahostsv4 sqs.us-west-2.amazonaws.com
+```
+
+4. **Compare addresses** with the endpoint ENI private IPs. It is possible for the first hostname to resolve to the local VPCE ENIs while the second does not. That distinction matters more than the endpoint's existence.
+5. **Inspect the actual connection destination**, including any proxy. A successful SQS API call alone does not prove it used the local VPCE.
+6. **Interpret:** if the request used a different path, a denial or Allow in the `us-east-1` endpoint policy does not govern it. If an explicit supported cross-Region endpoint configuration is involved, inspect its service Region, DNS names, and request path separately.
+
+### Concrete ways to find the client's endpoint choice
+
+For AWS CLI/botocore-based diagnostics, run a **read-only** request with `--debug` from the same runtime and credentials, and inspect the request URL in the debug output:
+
+```bash
+aws sqs get-queue-attributes --region us-west-2 \
+  --queue-url https://sqs.us-west-2.amazonaws.com/123456789012/example \
+  --attribute-names QueueArn --debug 2> /tmp/sqs-debug.log
+```
+
+**Warning:** debug logs may contain sensitive request metadata, headers, or signed request details. Store securely and redact before sharing. A CLI diagnostic is only representative if it uses the application's **same Region, endpoint override, proxy, and DNS context**; otherwise inspect the actual application's SDK configuration or connection telemetry.
+
+For Python/boto3, a simple diagnostic of the configured endpoint (not proof of network traversal) is:
+
+```python
+import boto3
+client = boto3.client("sqs", region_name="us-west-2")
+print("SDK region:", client.meta.region_name)
+print("SDK endpoint:", client.meta.endpoint_url)
+```
+
+If the application uses a custom `endpoint_url`, pass that same override when reproducing. Do not log credentials or signed headers.
+
 ## 2. Inspect the endpoint configuration
 
 From an operator shell with read access:
@@ -77,6 +117,32 @@ aws ec2 describe-route-tables --region us-east-1 \
 ```
 
 Check the route table explicitly associated with the workload subnet; if none, use the VPC's main route table. Verify the S3/DynamoDB prefix-list route and its VPCE target. Also verify the application is using the service hostname/Region whose IP destinations match that route. An S3 bucket being in another Region can lead to redirects or different endpoint selection; confirm the *actual API destination* rather than assuming a local gateway endpoint is used. S3 interface/gateway endpoint coexistence and DNS options can also change the path.
+
+### Inspect interface endpoint security groups
+
+First obtain the ENI security-group IDs with `describe-network-interfaces` (step 2). Then:
+
+```bash
+aws ec2 describe-security-groups --region us-east-1 \
+  --group-ids sg-EXAMPLE \
+  --query 'SecurityGroups[].{Id:GroupId,Inbound:IpPermissions,Outbound:IpPermissionsEgress}' \
+  --output json
+```
+
+Check inbound TCP 443 from the workload's source CIDR or security group, plus workload egress and NACLs. A permitted security-group rule proves reachability is *possible*, not that a particular request traversed the endpoint.
+
+### Check gateway prefix-list association explicitly
+
+After identifying the effective route table for the workload subnet, look for a route whose `DestinationPrefixListId` corresponds to the regional S3 or DynamoDB managed prefix list and whose `VpcEndpointId` is the expected endpoint. To inspect available managed prefix lists:
+
+```bash
+aws ec2 describe-managed-prefix-lists --region us-east-1 \
+  --filters Name=prefix-list-name,Values=com.amazonaws.us-east-1.s3 \
+  --query 'PrefixLists[].{Id:PrefixListId,Name:PrefixListName}' \
+  --output json
+```
+
+A prefix-list route in **another subnet's** route table is insufficient. A gateway endpoint is regional; do not assume traffic to an S3 bucket in another Region uses this route without checking the actual destination and S3 endpoint behavior.
 
 ## 5. Corroborate with a request, not just configuration
 
