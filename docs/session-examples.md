@@ -134,7 +134,7 @@ An EC2 application in a workload VPC accesses Secrets Manager through an interfa
 
 **Example 4: Secrets Manager resource policy**
 
-The resource policy on slide 32 denies `GetSecretValue` when the request does not carry the approved endpoint ID in `aws:SourceVpce`:
+The following Secrets Manager resource policy denies `GetSecretValue` when the request does not carry the approved endpoint ID in `aws:SourceVpce`:
 
 ```json
 {
