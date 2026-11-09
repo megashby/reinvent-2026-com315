@@ -58,6 +58,47 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 **Why the request may differ.** The slide describes an external registry that serves image content through S3 presigned URLs. The signature embedded in a presigned URL represents the credentials used to generate that URL, not automatically the ECS task execution role. If the download traverses the S3 endpoint, the endpoint policy evaluates the S3 request context associated with that signed URL. A principal restricted to the organization's identities may reject it.
 
+**Example 2 — Corrected S3 gateway VPC endpoint policy (complete example).** This is an **S3 gateway VPC endpoint policy**, not an ECR endpoint policy, S3 bucket policy, or ECS task-role policy. The first statement retains the organization-scoped baseline; the second permits a narrowly identified external presigned-URL signer to read objects in the approved registry bucket. The values in angle brackets are placeholders to validate against the actual demonstration environment.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOrgIdentitiesToOrgResources",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "<my-org-id>",
+          "aws:ResourceOrgID": "<my-org-id>"
+        }
+      }
+    },
+    {
+      "Sid": "AllowApprovedExternalRegistryDownloads",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::<approved-registry-bucket>/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalAccount": "<registry-signer-account-id>"
+        }
+      }
+    }
+  ]
+}
+```
+
+**How the correction evaluates.** The external registry's presigned URL carries the signing account's identity; the ECS task execution role does not replace that identity for the S3 request. In this example, the S3 bucket is in the same Region as the workload's S3 gateway endpoint and the download **actually routes through that endpoint**. Because the external signer does not match `aws:PrincipalOrgID`, the organization-only Allow does not match. The added Allow matches only `s3:GetObject` on the approved bucket's objects when `aws:PrincipalAccount` matches the verified signing account. An endpoint-policy Allow does not override IAM, bucket-policy, or other applicable S3 authorization controls.
+
+**Before using this policy:** Confirm the actual presigned URL's S3 bucket, Region, signing account, and network route. Do not assume every third-party registry uses S3 or that its download traverses your endpoint. The AWS-owned ECR starport bucket mentioned elsewhere in this example is a **different dependency**; if the baseline policy restricts resources by `aws:ResourceOrgID`, ECR starport access may need its own explicitly scoped statement. This example does not claim to include such an environment-specific ECR statement.
+
 **Boundary of the example.** This is a scenario-specific dependency, not a claim that every external registry uses S3 or that all external image pulls traverse the VPC's S3 endpoint. The registry's delivery path and the actual network route matter.
 
 **AWS references**
@@ -96,4 +137,4 @@ In the slide's example, the failure is consistent with the US application callin
 
 ---
 
-These are session companion explanations, not complete policy templates. For broader documentation, see [AWS official references](aws-references.md).
+These examples include complete JSON for the specific endpoint-policy examples documented above; other scenarios may still require additional policies or environment-specific statements. For broader documentation, see [AWS official references](aws-references.md).
