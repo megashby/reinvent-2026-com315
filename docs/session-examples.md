@@ -121,7 +121,7 @@ Enabling private DNS for an `execute-api` interface endpoint changes resolution 
 
 To diagnose the difference between deployments, compare the exact partner API hostname and Region with the `execute-api` endpoint Region, then resolve that hostname from each workload VPC. Private DNS for an endpoint in one Region does not automatically override default `execute-api` hostnames in other Regions.
 
-The slide establishes that the US request fails and APAC succeeds; it does not identify the partner API hostname and Region in both deployments. The Regional DNS explanation should therefore be verified against those hostnames rather than assumed.
+In this scenario, the US request fails while APAC succeeds. To determine whether Regional private DNS explains the difference, verify the partner API hostname and Region in both deployments.
 
 **AWS references**
 - [Create a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html)
