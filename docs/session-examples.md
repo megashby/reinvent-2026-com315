@@ -189,6 +189,110 @@ The resolved addresses should correspond to the centralized endpoint ENIs. Check
 - [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
 
 
+## 5. Forward access sessions: Secrets Manager and KMS
+
+EC2 applications use IAM instance profile roles in the same AWS Organization to retrieve secrets through a Secrets Manager interface VPC endpoint. After a security policy rollout, some `GetSecretValue` calls return `AccessDenied`, although other applications in the same VPC still succeed through the same endpoint.
+
+The difference is the encryption key. Secrets encrypted with the AWS managed key `aws/secretsmanager` still work, while secrets encrypted with a customer managed KMS key fail. The customer managed key has a new resource-side network perimeter in its key policy.
+
+**Example 5: KMS key policy that blocks the downstream request**
+
+The following Deny statements illustrate the problematic policy. Replace `o-1234567890` with the actual AWS Organizations ID. These statements are excerpts to incorporate into an otherwise valid KMS key policy with the required Allow permissions; they do not grant access.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyExternalPrincipals",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:PrincipalOrgID": "o-1234567890"
+        },
+        "Bool": {
+          "aws:PrincipalIsAWSService": "false"
+        }
+      }
+    },
+    {
+      "Sid": "DenyOutsideOrgVPCE",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:VpceOrgID": "o-1234567890"
+        },
+        "Bool": {
+          "aws:PrincipalIsAWSService": "false"
+        }
+      }
+    }
+  ]
+}
+```
+
+The EC2 application reaches Secrets Manager through its endpoint, but Secrets Manager then calls KMS on the caller's behalf using a **forward access session (FAS)**. That downstream service-to-service KMS request does not traverse the workload's KMS interface endpoint and does not inherit the original request's VPC endpoint context.
+
+In the downstream request, `aws:VpceOrgID` is absent. The `StringNotEqualsIfExists` condition matches absent keys in a Deny. The `aws:PrincipalIsAWSService` exception does not help because FAS uses the original principal's authorization context rather than a direct AWS service principal. The resulting explicit Deny prevents decryption. The AWS managed key is unaffected because this customer managed key policy is not attached to it.
+
+### Key policy allowing forward access sessions
+
+The revised Deny statements preserve the organization and endpoint perimeter for the illustrated direct requests while exempting requests made using FAS from the endpoint-origin Deny:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyExternalPrincipals",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:PrincipalOrgID": "o-1234567890"
+        },
+        "Bool": {
+          "aws:PrincipalIsAWSService": "false"
+        }
+      }
+    },
+    {
+      "Sid": "DenyOutsideOrgVPCEExceptFAS",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:VpceOrgID": "o-1234567890"
+        },
+        "BoolIfExists": {
+          "aws:PrincipalIsAWSService": "false",
+          "aws:ViaAWSService": "false"
+        }
+      }
+    }
+  ]
+}
+```
+
+`aws:ViaAWSService` distinguishes service-to-service calls on behalf of a principal from direct AWS service-principal calls. A FAS exemption is not a blanket authorization: the principal still needs the applicable KMS permissions and the key policy must permit access. Consider using `kms:ViaService` and appropriately scoped principals, resources, and encryption context to constrain permitted service-mediated decrypt operations. Validate service support for `aws:VpceOrgID` before relying on it.
+
+**AWS references**
+- [Forward access sessions](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_forward_access_sessions.html)
+- [AWS global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
+- [KMS condition keys](https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html)
+- [Secrets Manager encryption and decryption](https://docs.aws.amazon.com/secretsmanager/latest/userguide/security-encryption.html)
+
+
 ---
 
 These examples include complete JSON for the specific endpoint-policy examples documented above; other scenarios may still require additional policies or environment-specific statements. For broader documentation, see [AWS official references](aws-references.md).
