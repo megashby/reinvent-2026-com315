@@ -2,7 +2,7 @@
 
 **AWS re:Invent 2026 · COM315 · Chalk talk**
 
-Companion reference materials for COM315. **Draft — private working repository, not yet ready for attendee distribution.**
+Companion reference materials for COM315. **Draft, private working repository, not yet ready for attendee distribution.**
 
 ## About the session
 
