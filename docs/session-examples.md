@@ -193,7 +193,7 @@ The resolved addresses should correspond to the centralized endpoint ENIs. Check
 
 EC2 applications use IAM instance profile roles to retrieve secrets stored in AWS Secrets Manager in the same account. The EC2 instance profile roles and the Secrets Manager secrets are in the same AWS account, which is a member of the AWS Organization. The applications call Secrets Manager through a Secrets Manager interface VPC endpoint. After a security policy rollout, some applications receive `AccessDenied` when calling the Secrets Manager `GetSecretValue` API. Other applications in the same VPC continue to retrieve secrets successfully. Both the successful and failed `GetSecretValue` requests reach Secrets Manager through the same Secrets Manager interface VPC endpoint.
 
-The differentiating factor is the KMS key used to encrypt each secret. Requests for secrets encrypted with the AWS managed KMS key `aws/secretsmanager` succeed, while requests for secrets encrypted with the affected customer managed KMS key fail. The security rollout added an explicit Deny to that customer managed KMS key's key policy.
+The differentiating factor is the KMS key used to encrypt each secret. Requests for secrets encrypted with the AWS managed KMS key `aws/secretsmanager` succeed, while requests for secrets encrypted with the affected customer managed KMS key fail. As part of the security policy rollout mentioned above, the security team added an explicit Deny to the customer managed KMS key policy to enforce an organization-owned VPC endpoint requirement for KMS decrypt requests.
 
 **Example 7: KMS key policy that blocks the downstream request**
 
