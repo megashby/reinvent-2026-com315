@@ -53,6 +53,7 @@ _Bio coming soon._
 
 ## Resources
 
+- [Session examples and policy JSON](docs/session-examples.md)
 - [AWS official documentation and examples](docs/aws-references.md)
 - [Endpoint policy patterns and caveats](docs/endpoint-policy-patterns.md)
 - [Troubleshooting checklist](docs/troubleshooting.md)
