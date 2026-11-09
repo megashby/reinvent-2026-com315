@@ -191,7 +191,7 @@ The resolved addresses should correspond to the centralized endpoint ENIs. Check
 
 ## 7. Forward access sessions: Secrets Manager and KMS
 
-EC2 applications use IAM instance profile roles in the same AWS Organization to retrieve secrets through a Secrets Manager interface VPC endpoint. After a security policy rollout, some `GetSecretValue` calls return `AccessDenied`, although other applications in the same VPC still succeed through the same endpoint.
+EC2 applications use IAM instance profile roles to retrieve secrets stored in AWS Secrets Manager in the same account. Both the IAM principals and the Secrets Manager resources belong to an account in the same AWS Organization, and the applications access Secrets Manager through an interface VPC endpoint. After a security policy rollout, some `GetSecretValue` calls return `AccessDenied`, although other applications in the same VPC still succeed through the same endpoint.
 
 The difference is the encryption key. Secrets encrypted with the AWS managed key `aws/secretsmanager` still work, while secrets encrypted with a customer managed KMS key fail. The customer managed key has a new resource-side network perimeter in its key policy.
 
