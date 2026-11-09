@@ -10,8 +10,8 @@ A permissive endpoint policy may use `Principal: "*"`, `Action: "*"`, and `Resou
 
 Depending on the service and request context, condition keys such as these can help establish an organizational perimeter:
 
-- `aws:PrincipalOrgID` / `aws:PrincipalAccount` — scope request identities
-- `aws:ResourceOrgID` / `aws:ResourceAccount` — scope targeted resources where supported
+- `aws:PrincipalOrgID` / `aws:PrincipalAccount`, scope request identities
+- `aws:ResourceOrgID` / `aws:ResourceAccount`, scope targeted resources where supported
 
 The JSON `Principal` and `Resource` fields may still contain `"*"`; the conditions enforce the effective scope.
 
