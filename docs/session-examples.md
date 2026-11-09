@@ -128,11 +128,11 @@ In this scenario, the US request fails while APAC succeeds. To determine whether
 - [Invoke a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-api-test-invoke-url.html)
 - [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
 
-## 4. Centralized interface endpoints: Secrets Manager and DNS
+## 6. Centralized interface endpoints: Secrets Manager and DNS
 
 An EC2 application in a workload VPC accesses Secrets Manager through an interface endpoint hosted in a shared services VPC. The application has the required IAM permissions, but `GetSecretValue` returns `AccessDenied` after the secret's resource policy is restricted to the centralized endpoint.
 
-**Example 4: Secrets Manager resource policy**
+**Example 6: Secrets Manager resource policy**
 
 The following Secrets Manager resource policy denies `GetSecretValue` when the request does not carry the approved endpoint ID in `aws:SourceVpce`:
 
