@@ -31,3 +31,7 @@ The JSON `Principal` and `Resource` fields may still contain `"*"`; the conditio
 3. Test representative success and failure paths.
 4. Roll out with observability and a rollback plan.
 5. Document each exception with an owner and rationale.
+
+## Slide scenario walkthroughs
+
+See [COM315 slides 23–26 and 31–34](scenarios-23-26-31-34.md) for request paths, sample policy intent, FAS caveats, and verification prerequisites.
