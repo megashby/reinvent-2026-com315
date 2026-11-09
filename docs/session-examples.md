@@ -241,6 +241,51 @@ The EC2 application sends `GetSecretValue` through the Secrets Manager interface
 
 For the downstream `kms:Decrypt` request, `aws:VpceOrgID` is absent because the request did not arrive through an organizational VPC endpoint. In an explicit Deny statement, `StringNotEqualsIfExists` evaluates to true when the key is absent. The `aws:PrincipalIsAWSService` condition also evaluates to `false` for this FAS request: Secrets Manager is acting on behalf of the EC2 role, not calling as a direct AWS service principal. Both conditions in `DenyOutsideOrgVPCE` therefore match, and KMS denies decryption. Secrets encrypted with `aws/secretsmanager` remain accessible in this scenario because the new Deny was added only to the customer managed key's policy.
 
+### Second attempt: restricting the endpoint Deny to organization principals
+
+A second policy attempt changes the conditions without resolving the failure. It removes the direct AWS service-principal exception from `DenyExternalPrincipals` and replaces the endpoint Deny with `DenyOrgPrincipalsOutsideOrgVPCE`. That second statement explicitly selects principals in the organization and denies their `kms:Decrypt` requests when `aws:VpceOrgID` does not match the organization.
+
+**Example 7: Revised KMS key policy that still blocks the downstream request**
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyExternalPrincipals",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:PrincipalOrgID": "o-1234567890"
+        }
+      }
+    },
+    {
+      "Sid": "DenyOrgPrincipalsOutsideOrgVPCE",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "o-1234567890"
+        },
+        "StringNotEqualsIfExists": {
+          "aws:VpceOrgID": "o-1234567890"
+        }
+      }
+    }
+  ]
+}
+```
+
+The FAS request still carries the original EC2 role's organization context, so `aws:PrincipalOrgID` matches the organization. But the downstream Secrets Manager-to-KMS request still has no `aws:VpceOrgID`. Both conditions of `DenyOrgPrincipalsOutsideOrgVPCE` therefore match, and the explicit Deny still blocks `kms:Decrypt`. Restricting the Deny to organization principals does not distinguish direct calls through a VPC endpoint from FAS calls made on those principals' behalf.
+
+As with the first policy, this JSON shows only the relevant Deny statements, not the Allow permissions required in a deployable KMS key policy.
+
 ### Key policy allowing forward access sessions
 
 The revised policy keeps the organization-principal Deny unchanged. It adds an `aws:ViaAWSService` check to the VPC endpoint Deny so that this particular Deny applies only when the request is neither a direct AWS service-principal request nor a FAS request. Direct requests by IAM principals still need to satisfy the organizational VPC endpoint condition:
