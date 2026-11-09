@@ -128,6 +128,67 @@ In the slide's example, the failure is consistent with the US application callin
 - [Invoke a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-api-test-invoke-url.html)
 - [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
 
+## 4. Centralized interface endpoints: Secrets Manager and DNS
+
+An EC2 application in a workload VPC accesses Secrets Manager through an interface endpoint hosted in a shared services VPC. The application has the required IAM permissions, but `GetSecretValue` returns `AccessDenied` after the secret's resource policy is restricted to the centralized endpoint.
+
+**Example 4: Secrets Manager resource policy**
+
+The resource policy on slide 32 denies `GetSecretValue` when the request does not carry the approved endpoint ID in `aws:SourceVpce`:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyGetSecretOutsideApprovedVPCE",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:SourceVpce": "vpce-0123456789abcdef0"
+        }
+      }
+    }
+  ]
+}
+```
+
+If the request uses the public Secrets Manager endpoint instead of the approved interface endpoint, `aws:SourceVpce` is absent and the explicit Deny matches. The application can have valid IAM permissions while the request still fails. The centralized endpoint policy is not evaluated for traffic that bypasses the endpoint.
+
+### Route 53 records for workload VPCs
+
+For a centralized endpoint in `us-east-1`, configure a Route 53 private hosted zone named `secretsmanager.us-east-1.amazonaws.com`, associated with **each workload VPC** that should use the shared endpoint. Create the following record in that zone:
+
+| Record name | Type | Value |
+| --- | --- | --- |
+| `secretsmanager.us-east-1.amazonaws.com` (zone apex) | CNAME | `vpce-0123456789abcdef0-<endpoint-dns-id>.secretsmanager.us-east-1.vpce.amazonaws.com` |
+
+Use the **actual Regional DNS name** returned by `describe-vpc-endpoints` for the centralized Secrets Manager interface endpoint; the value above is illustrative. The record is a standard CNAME to the endpoint-specific DNS name, not an alias to a guessed IP address. Alternatively, an appropriately configured Route 53 alias A record to the interface endpoint can be used where supported. Do not hardcode endpoint ENI IP addresses.
+
+Associate the private hosted zone with every consuming workload VPC, including cross-account associations where required. Ensure the VPCs have DNS resolution and DNS hostnames enabled and that their resolver path uses the associated private hosted zone. For this explicit shared-zone pattern, avoid a conflicting local private-DNS configuration for the same service name. The endpoint's own private DNS setting does not automatically extend to other VPCs.
+
+The workload VPCs must also have network connectivity to the endpoint ENIs in the shared services VPC (for example, through Transit Gateway or VPC peering), working routes, and security groups permitting TCP 443. DNS alone does not create connectivity.
+
+Verify from an EC2 instance in **each workload VPC**:
+
+```bash
+getent ahostsv4 secretsmanager.us-east-1.amazonaws.com
+aws secretsmanager get-secret-value --secret-id <secret-arn> --region us-east-1
+```
+
+The resolved addresses should correspond to the centralized endpoint ENIs. Check the request path and relevant service logs before attributing an `AccessDenied` response to the endpoint policy.
+
+**AWS references**
+- [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
+- [Route 53 private hosted zones](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zones-private.html)
+- [Associate a private hosted zone with another VPC](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-associate-vpcs-different-accounts.html)
+- [Secrets Manager resource-based policies](https://docs.aws.amazon.com/secretsmanager/latest/userguide/auth-and-access_resource-policies.html)
+- [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
+
+
 ---
 
 These examples include complete JSON for the specific endpoint-policy examples documented above; other scenarios may still require additional policies or environment-specific statements. For broader documentation, see [AWS official references](aws-references.md).
