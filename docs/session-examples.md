@@ -10,6 +10,8 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 **What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The slide's preferred approach is to use a properly signed download rather than broadly exempt anonymous requests.
 
+**Slide 24 policy example.** The narrowly scoped endpoint-policy statement is named `AllowBootstrapWithoutOrgContext`. Its `Null: {"aws:PrincipalOrgID":"true"}` condition matches requests with no organization-principal context—including the unsigned `curl` request **and** authenticated external principals for whom this key is missing. The name is deliberately not `AllowAnonymousBootstrapDownload`: absence of `aws:PrincipalOrgID` is not proof of anonymous access. The exception only provides an endpoint-policy Allow; other S3 authorization requirements and Block Public Access still apply. For the demonstration, prefer switching the bootstrap download to a signed AWS CLI/SDK request rather than adding an intentionally broader exception.
+
 **AWS references**
 - [S3 request authentication](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html)
 - [AWS CLI credential provider chain](https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-configure.html)
