@@ -15,7 +15,7 @@
 
 **SQS example:** workload in `us-east-1` uses `https://sqs.us-west-2.amazonaws.com/...`, while VPCE service is `com.amazonaws.us-east-1.sqs`. Test **both** regional DNS names from the workload. Do not assume the us-east-1 endpoint policy applies to a us-west-2 request.
 
-Commands, interpretation, cross-Region qualifications and worked examples are in [PR #5: Verify which endpoint a request uses](https://github.com/megashby/reinvent-2026-com315/pull/5).
+For cross-Region issues, compare the actual request hostname and Region with the endpoint service name and Region, then verify DNS resolution and traffic to endpoint ENIs from the workload environment. Do not infer endpoint traversal from an endpoint's existence alone.
 
 ## 2. If it traverses the endpoint, what was evaluated?
 
@@ -33,7 +33,7 @@ Commands, interpretation, cross-Region qualifications and worked examples are in
 2. Verify independent IAM/resource permissions before attributing a 403 to the VPCE policy.
 3. Record which policy statement would match the actual principal/action/resource/context. A policy simulator may not reproduce endpoint-path context; do not treat simulation as proof of VPCE behavior.
 4. Reproduce in nonproduction with representative identities and dependencies. Avoid broad production Deny experiments.
-5. Before changing a VPCE policy, save the current policy via `aws ec2 describe-vpc-endpoints --query 'VpcEndpoints[0].PolicyDocument'`; restore with `aws ec2 modify-vpc-endpoint --policy-document file://saved.json` after validating the saved file and endpoint ID. See [PR #6: policy test instructions](https://github.com/megashby/reinvent-2026-com315/pull/6).
+5. Before changing a VPCE policy, save the current policy via `aws ec2 describe-vpc-endpoints --query 'VpcEndpoints[0].PolicyDocument'`; restore with `aws ec2 modify-vpc-endpoint --policy-document file://saved.json` after validating the saved file and endpoint ID. Confirm that the saved policy belongs to the intended endpoint and that the test includes an explicit rollback procedure.
 6. Check application dependencies and re-test success *and* denial paths after the change. There is **no native VPCE policy audit-only mode**.
 
 ## Capture for incident notes
