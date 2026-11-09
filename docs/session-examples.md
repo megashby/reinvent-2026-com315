@@ -170,7 +170,7 @@ Use the **actual Regional DNS name** returned by `describe-vpc-endpoints` for th
 
 Associate the private hosted zone with every consuming workload VPC, including cross-account associations where required. Ensure the VPCs have DNS resolution and DNS hostnames enabled and that their resolver path uses the associated private hosted zone. For this explicit shared-zone pattern, avoid a conflicting local private-DNS configuration for the same service name. The endpoint's own private DNS setting does not automatically extend to other VPCs.
 
-The workload VPCs must also have network connectivity to the endpoint ENIs in the shared services VPC (for example, through Transit Gateway or VPC peering), working routes, and security groups permitting TCP 443. DNS alone does not create connectivity.
+**Inter-VPC routing is required.** Configure connectivity between each workload (EC2) VPC and the shared services VPC using either AWS Transit Gateway or VPC peering. Ensure the route tables provide a working forward path to the centralized endpoint ENI private IPs and a return path to the workload subnets. The endpoint security group must allow TCP 443 from the workload sources, and network ACLs must permit the traffic. Route 53 records alone do not establish connectivity.
 
 Verify from an EC2 instance in **each workload VPC**:
 
