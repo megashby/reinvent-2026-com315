@@ -10,7 +10,7 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 **What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The slide's preferred approach is to use a properly signed download rather than broadly exempt anonymous requests.
 
-**Slide 24 — S3 gateway VPC endpoint policy (complete slide example).** This is the **S3 gateway VPC endpoint policy**, not an S3 bucket policy or an IAM identity policy. It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
+**Example 1 — S3 gateway VPC endpoint policy (complete policy).** This is the **S3 gateway VPC endpoint policy**, not an S3 bucket policy or an IAM identity policy. It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
 
 ```json
 {
