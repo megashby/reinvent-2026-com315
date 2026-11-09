@@ -10,7 +10,42 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 **What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The slide's preferred approach is to use a properly signed download rather than broadly exempt anonymous requests.
 
-**Slide 24 policy example.** The narrowly scoped endpoint-policy statement is named `AllowBootstrapWithoutOrgContext`. Its `Null: {"aws:PrincipalOrgID":"true"}` condition matches requests with no organization-principal context—including the unsigned `curl` request **and** authenticated external principals for whom this key is missing. The name is deliberately not `AllowAnonymousBootstrapDownload`: absence of `aws:PrincipalOrgID` is not proof of anonymous access. The exception only provides an endpoint-policy Allow; other S3 authorization requirements and Block Public Access still apply. For the demonstration, prefer switching the bootstrap download to a signed AWS CLI/SDK request rather than adding an intentionally broader exception.
+**Slide 24 — S3 gateway VPC endpoint policy (complete slide example).** This is the **S3 gateway VPC endpoint policy**, not an S3 bucket policy or an IAM identity policy. It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOrgIdentitiesToOrgResources",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "<my-org-id>",
+          "aws:ResourceOrgID": "<my-org-id>"
+        }
+      }
+    },
+    {
+      "Sid": "AllowBootstrapWithoutOrgContext",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::example-bucket/bootstrap.sh",
+      "Condition": {
+        "Null": {
+          "aws:PrincipalOrgID": "true"
+        }
+      }
+    }
+  ]
+}
+```
+
+**Technical behavior.** The first statement matches signed requests from principals in the specified AWS Organization to resources with the matching resource-organization context. The second statement matches `s3:GetObject` for the specified object when `aws:PrincipalOrgID` is absent. That includes unsigned requests and authenticated principals lacking this context key; it is **not anonymous-only**. The VPC endpoint policy does not independently grant S3 object access: bucket/object permissions and applicable S3 Block Public Access controls still apply. The safer operational fix for the bootstrap case is a signed CLI/SDK request. Replace `<my-org-id>` with a real organization ID and validate condition-key availability before deployment.
 
 **AWS references**
 - [S3 request authentication](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html)
