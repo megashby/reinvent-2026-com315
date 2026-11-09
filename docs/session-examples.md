@@ -58,7 +58,7 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 **Why the request may differ.** The slide describes an external registry that serves image content through S3 presigned URLs. The signature embedded in a presigned URL represents the credentials used to generate that URL, not automatically the ECS task execution role. If the download traverses the S3 endpoint, the endpoint policy evaluates the S3 request context associated with that signed URL. A principal restricted to the organization's identities may reject it.
 
-**Example 2 — S3 gateway VPC endpoint policy.** This is an **S3 gateway VPC endpoint policy**, not an ECR endpoint policy, S3 bucket policy, or ECS task-role policy. The first statement retains the organization-scoped baseline; the second permits a narrowly identified external presigned-URL signer to read objects in the approved registry bucket. The values in angle brackets are placeholders to validate against the actual demonstration environment.
+**Example 2 — S3 gateway VPC endpoint policy.** The first statement retains the organization-scoped baseline; the second permits a narrowly identified external presigned-URL signer to read objects in the approved registry bucket. The values in angle brackets are placeholders to validate against the actual demonstration environment.
 
 ```json
 {
