@@ -128,11 +128,11 @@ In this scenario, the US request fails while APAC succeeds. To determine whether
 - [Invoke a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-api-test-invoke-url.html)
 - [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
 
-## 4. Centralized interface endpoints: Secrets Manager and DNS
+## 6. Centralized interface endpoints: Secrets Manager and DNS
 
 An EC2 application in a workload VPC accesses Secrets Manager through an interface endpoint hosted in a shared services VPC. The application has the required IAM permissions, but `GetSecretValue` returns `AccessDenied` after the secret's resource policy is restricted to the centralized endpoint.
 
-**Example 4: Secrets Manager resource policy**
+**Example 6: Secrets Manager resource policy**
 
 The following Secrets Manager resource policy denies `GetSecretValue` when the request does not carry the approved endpoint ID in `aws:SourceVpce`:
 
@@ -189,13 +189,13 @@ The resolved addresses should correspond to the centralized endpoint ENIs. Check
 - [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
 
 
-## 5. Forward access sessions: Secrets Manager and KMS
+## 7. Forward access sessions: Secrets Manager and KMS
 
 EC2 applications use IAM instance profile roles in the same AWS Organization to retrieve secrets through a Secrets Manager interface VPC endpoint. After a security policy rollout, some `GetSecretValue` calls return `AccessDenied`, although other applications in the same VPC still succeed through the same endpoint.
 
 The difference is the encryption key. Secrets encrypted with the AWS managed key `aws/secretsmanager` still work, while secrets encrypted with a customer managed KMS key fail. The customer managed key has a new resource-side network perimeter in its key policy.
 
-**Example 5: KMS key policy that blocks the downstream request**
+**Example 7: KMS key policy that blocks the downstream request**
 
 The following Deny statements illustrate the problematic policy. Replace `o-1234567890` with the actual AWS Organizations ID. These statements are excerpts to incorporate into an otherwise valid KMS key policy with the required Allow permissions; they do not grant access.
 
