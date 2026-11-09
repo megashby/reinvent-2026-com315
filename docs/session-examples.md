@@ -10,7 +10,7 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 **What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The slide's preferred approach is to use a properly signed download rather than broadly exempt anonymous requests.
 
-**Example 1 — S3 gateway VPC endpoint policy (complete policy).** This is the **S3 gateway VPC endpoint policy**, not an S3 bucket policy or an IAM identity policy. It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
+**Example 1: S3 gateway VPC endpoint policy.** It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
 
 ```json
 {
@@ -58,7 +58,7 @@ An ECS task in a private subnet uses an S3 gateway endpoint and ECR API/Docker R
 
 In this scenario, the registry redirects the image-layer download to an S3 presigned URL for a bucket in the same Region as the workload's S3 gateway endpoint. The request traverses that endpoint. The S3 request is signed by the external registry's AWS principal, not the ECS task execution role, so it does not satisfy `aws:PrincipalOrgID`.
 
-**Example 2 — S3 gateway VPC endpoint policy**
+**Example 2: S3 gateway VPC endpoint policy**
 
 ```json
 {
