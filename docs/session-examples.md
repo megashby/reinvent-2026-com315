@@ -58,7 +58,7 @@ An ECS task in a private subnet uses an S3 gateway endpoint and ECR API/Docker R
 
 In this scenario, the registry redirects the image-layer download to an S3 presigned URL for a bucket in the same Region as the workload's S3 gateway endpoint. The request traverses that endpoint. The S3 request is signed by the external registry's AWS principal, not the ECS task execution role, so it does not satisfy `aws:PrincipalOrgID`.
 
-**Example 2, S3 gateway VPC endpoint policy**
+**Example 2: S3 gateway VPC endpoint policy**
 
 ```json
 {
