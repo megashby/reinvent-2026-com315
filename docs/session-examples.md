@@ -1,14 +1,14 @@
 # Examples from the COM315 session
 
-These notes expand on the examples in the COM315 slides. They focus on the request context, endpoint behavior, and AWS documentation behind each scenario. The presentation is the source for the scenario setup; the linked AWS references provide further technical background.
+These standalone examples explain the request context, endpoint behavior, policy JSON, troubleshooting steps, and relevant AWS documentation for selected COM315 scenarios. Example numbers match the session's reference numbering; omitted numbers correspond to scenarios not covered in this document.
 
 ## 1. Unexpected identities: unsigned S3 bootstrap download
 
-**Slide scenario.** An EC2 instance in a private subnet has an instance profile belonging to the organization's AWS account. It downloads a bootstrap artifact from S3 through a gateway endpoint with an organization-scoped endpoint policy. An AWS CLI download works, but a direct `curl https://example-bucket.s3.amazonaws.com/bootstrap.sh` returns 403.
+**Scenario.** An EC2 instance in a private subnet has an instance profile belonging to the organization's AWS account. It downloads a bootstrap artifact from S3 through a gateway endpoint with an organization-scoped endpoint policy. An AWS CLI download works, but a direct `curl https://example-bucket.s3.amazonaws.com/bootstrap.sh` returns 403.
 
 **Why the requests differ.** The AWS CLI normally obtains credentials from its provider chain and signs the request. A plain `curl` invocation does not automatically obtain the instance profile credentials or sign the request. If the URL does not itself carry authorization, the HTTP request is anonymous, so there is no organization principal context to satisfy `aws:PrincipalOrgID`. The instance's role and network location do not automatically become the request's signing identity.
 
-**What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The slide's preferred approach is to use a properly signed download rather than broadly exempt anonymous requests.
+**What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The preferred approach is to use a properly signed download rather than broadly exempt requests lacking organization-principal context.
 
 **Example 1: S3 gateway VPC endpoint policy.** It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
 
@@ -164,9 +164,9 @@ For a centralized endpoint in `us-east-1`, configure a Route 53 private hosted z
 
 | Record name | Type | Value |
 | --- | --- | --- |
-| `secretsmanager.us-east-1.amazonaws.com` (zone apex) | CNAME | `vpce-0123456789abcdef0-<endpoint-dns-id>.secretsmanager.us-east-1.vpce.amazonaws.com` |
+| `secretsmanager.us-east-1.amazonaws.com` (zone apex) | A (Alias) | Regional DNS name of the centralized Secrets Manager interface endpoint, using that endpoint DNS name's Route 53 hosted zone ID as the alias target zone ID |
 
-Use the **actual Regional DNS name** returned by `describe-vpc-endpoints` for the centralized Secrets Manager interface endpoint; the value above is illustrative. The record is a standard CNAME to the endpoint-specific DNS name, not an alias to a guessed IP address. Alternatively, an appropriately configured Route 53 alias A record to the interface endpoint can be used where supported. Do not hardcode endpoint ENI IP addresses.
+Create a Route 53 **A alias** record targeting the centralized interface endpoint's actual Regional DNS name and its corresponding hosted zone ID (available in the endpoint's `DnsEntries` from `describe-vpc-endpoints`). Route 53 does **not** permit a CNAME at a hosted zone apex. Do not hardcode endpoint ENI IP addresses. Use the appropriate endpoint DNS entry rather than inventing a DNS name or hosted zone ID.
 
 Associate the private hosted zone with every consuming workload VPC, including cross-account associations where required. Ensure the VPCs have DNS resolution and DNS hostnames enabled and that their resolver path uses the associated private hosted zone. For this explicit shared-zone pattern, avoid a conflicting local private-DNS configuration for the same service name. The endpoint's own private DNS setting does not automatically extend to other VPCs.
 
@@ -191,7 +191,7 @@ The resolved addresses should correspond to the centralized endpoint ENIs. Check
 
 ## 7. Forward access sessions: Secrets Manager and KMS
 
-EC2 applications use IAM instance profile roles to retrieve secrets stored in AWS Secrets Manager in the same account. The EC2 instance profile roles and the Secrets Manager secrets are in the same AWS account, which is a member of the AWS Organization. The applications call Secrets Manager through a Secrets Manager interface VPC endpoint. After a security policy rollout, some applications receive `AccessDenied` when calling the Secrets Manager `GetSecretValue` API. Other applications in the same VPC continue to retrieve secrets successfully. Both the successful and failed `GetSecretValue` requests reach Secrets Manager through the same Secrets Manager interface VPC endpoint.
+EC2 applications use instance profile IAM roles to retrieve Secrets Manager secrets in the same AWS account, which belongs to the AWS Organization. The applications call Secrets Manager through a Secrets Manager interface VPC endpoint. After a security policy rollout, some applications receive `AccessDenied` when calling the Secrets Manager `GetSecretValue` API. Other applications in the same VPC continue to retrieve secrets successfully. Both the successful and failed `GetSecretValue` requests reach Secrets Manager through the same Secrets Manager interface VPC endpoint.
 
 The differentiating factor is the KMS key used to encrypt each secret. Requests for secrets encrypted with the AWS managed KMS key `aws/secretsmanager` succeed, while requests for secrets encrypted with the affected customer managed KMS key fail. As part of the security policy rollout mentioned above, the security team added an explicit Deny to the customer managed KMS key policy to enforce an organization-owned VPC endpoint requirement for KMS decrypt requests.
 
@@ -288,7 +288,7 @@ As with the first policy, this JSON shows only the relevant Deny statements, not
 
 ### Key policy allowing forward access sessions
 
-The revised policy keeps the organization-principal Deny unchanged. It adds an `aws:ViaAWSService` check to the VPC endpoint Deny so that this particular Deny applies only when the request is neither a direct AWS service-principal request nor a FAS request. Direct requests by IAM principals still need to satisfy the organizational VPC endpoint condition:
+Compared with the initial policy, the final policy restores the direct AWS service-principal exception in `DenyExternalPrincipals` that the second attempt removed. It also adds an `aws:ViaAWSService` check to the VPC endpoint Deny so that this particular Deny applies only when the request is neither a direct AWS service-principal request nor a FAS request. Direct requests by IAM principals still need to satisfy the organizational VPC endpoint condition:
 
 ```json
 {
@@ -340,4 +340,4 @@ For a FAS request, `aws:ViaAWSService` is `true`, so the revised `DenyOutsideOrg
 
 ---
 
-These examples include complete JSON for the specific endpoint-policy examples documented above; other scenarios may still require additional policies or environment-specific statements. For broader documentation, see [AWS official references](aws-references.md).
+These examples reproduce the relevant illustrative policy JSON, but some examples contain only Deny statements and are not complete deployable authorization policies. Other scenarios may require additional permissions, policies, and environment-specific statements. For broader documentation, see [AWS official references](aws-references.md).
