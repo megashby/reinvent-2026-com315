@@ -10,6 +10,43 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 **What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The slide's preferred approach is to use a properly signed download rather than broadly exempt anonymous requests.
 
+**Example 1 — S3 gateway VPC endpoint policy (complete policy).** This is the **S3 gateway VPC endpoint policy**, not an S3 bucket policy or an IAM identity policy. It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOrgIdentitiesToOrgResources",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "<my-org-id>",
+          "aws:ResourceOrgID": "<my-org-id>"
+        }
+      }
+    },
+    {
+      "Sid": "AllowBootstrapWithoutOrgContext",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::example-bucket/bootstrap.sh",
+      "Condition": {
+        "Null": {
+          "aws:PrincipalOrgID": "true"
+        }
+      }
+    }
+  ]
+}
+```
+
+**Technical behavior.** The first statement matches signed requests from principals in the specified AWS Organization to resources with the matching resource-organization context. The second statement matches `s3:GetObject` for the specified object when `aws:PrincipalOrgID` is absent. That includes unsigned requests and authenticated principals lacking this context key; it is **not anonymous-only**. The VPC endpoint policy does not independently grant S3 object access: bucket/object permissions and applicable S3 Block Public Access controls still apply. The safer operational fix for the bootstrap case is a signed CLI/SDK request. Replace `<my-org-id>` with a real organization ID and validate condition-key availability before deployment.
+
 **AWS references**
 - [S3 request authentication](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html)
 - [AWS CLI credential provider chain](https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-configure.html)
