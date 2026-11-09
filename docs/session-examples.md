@@ -54,15 +54,49 @@ These notes expand on the examples in the COM315 slides. They focus on the reque
 
 ## 2. Unexpected identities: external container registry and S3 presigned URLs
 
-**Slide scenario.** An ECS workload in a private subnet uses VPC endpoints for Amazon S3, ECR API (`ecr.api`), and ECR Docker Registry (`ecr.dkr`), with endpoint policies scoped to identities and resources belonging to the AWS Organization. Approved ECR repositories and required S3 image-layer resources are accounted for. An image pull from an external registry, such as quay.io, fails after the S3 endpoint's principal scope is tightened.
+An ECS task in a private subnet uses an S3 gateway endpoint and ECR API/Docker Registry interface endpoints. Its endpoint policies allow approved resources and scope principals to the AWS Organization. ECR image pulls work, but a direct pull from an external registry such as quay.io fails.
 
-**Why the request may differ.** The slide describes an external registry that serves image content through S3 presigned URLs. The signature embedded in a presigned URL represents the credentials used to generate that URL, not automatically the ECS task execution role. If the download traverses the S3 endpoint, the endpoint policy evaluates the S3 request context associated with that signed URL. A principal restricted to the organization's identities may reject it.
+In this scenario, the registry redirects the image-layer download to an S3 presigned URL for a bucket in the same Region as the workload's S3 gateway endpoint. The request traverses that endpoint. The S3 request is signed by the external registry's AWS principal, not the ECS task execution role, so it does not satisfy `aws:PrincipalOrgID`.
 
-**Boundary of the example.** This is a scenario-specific dependency, not a claim that every external registry uses S3 or that all external image pulls traverse the VPC's S3 endpoint. The registry's delivery path and the actual network route matter.
+**Example 2 — S3 gateway VPC endpoint policy**
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOrgIdentitiesToOrgResources",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "<my-org-id>",
+          "aws:ResourceOrgID": "<my-org-id>"
+        }
+      }
+    },
+    {
+      "Sid": "AllowApprovedExternalRegistryDownloads",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::<approved-registry-bucket>/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalAccount": "<registry-signer-account-id>"
+        }
+      }
+    }
+  ]
+}
+```
+
+The second statement permits `s3:GetObject` for the approved bucket when the presigned URL's signing account matches `aws:PrincipalAccount`. Confirm the bucket and signing account from the actual request. The endpoint policy does not override S3 authorization. ECR's AWS-owned starport bucket is a separate resource and may require an additional exception if the policy restricts `aws:ResourceOrgID`.
 
 **AWS references**
 - [S3 presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
-- [Amazon ECR VPC endpoints](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
 - [S3 gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html)
 - [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
 
@@ -96,4 +130,4 @@ In the slide's example, the failure is consistent with the US application callin
 
 ---
 
-These are session companion explanations, not complete policy templates. For broader documentation, see [AWS official references](aws-references.md).
+These examples include complete JSON for the specific endpoint-policy examples documented above; other scenarios may still require additional policies or environment-specific statements. For broader documentation, see [AWS official references](aws-references.md).
