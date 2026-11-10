@@ -156,7 +156,7 @@ The internal order-processing API works, but the partner API call from us-east-1
 # us-east-1 EC2 -> our internal private order-processing API (works before the fix)
 curl "https://a1b2c3d4e5.execute-api.us-east-1.amazonaws.com/prod/orders"
 
-# us-east-1 EC2 -> partner's public fulfillment API (fails after private DNS is enabled)
+# us-east-1 EC2 -> partner's public fulfillment API (fails because private DNS routes the request through the organization-scoped VPCE)
 curl "https://p9q8r7s6t5.execute-api.us-east-1.amazonaws.com/prod/shipments"
 
 # APAC EC2 -> same US-hosted partner public API (works)
