@@ -113,19 +113,134 @@ For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker
 
 ## 3. Unexpected network paths: API Gateway private DNS
 
-An application on EC2 in a private subnet calls an internal order-processing API and a partner's public Regional API Gateway fulfillment API. After an organization-scoped `execute-api` interface endpoint is introduced with private DNS enabled, the internal API works, but calls to the partner API fail in the US deployment. The APAC deployment still succeeds.
+An EC2 orders application in a private subnet in **US East (N. Virginia), `us-east-1`**, calls two REST APIs: our organization's **private** API Gateway order-processing API and an independent partner's **public Regional** API Gateway fulfillment API. A second EC2 deployment in **Asia Pacific (Sydney), `ap-southeast-2`**, calls only the same partner API.
 
-**Example 3: API Gateway private DNS**
+To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute-api` interface VPC endpoint in the US application VPC with the VPC endpoint policy below to enforce our AWS Organization security perimeter. We enable private DNS for the endpoint. This change is intended to tighten access controls, but it also changes how `execute-api` hostnames resolve inside the VPC.
 
-Enabling private DNS for an `execute-api` interface endpoint changes resolution of the default `execute-api` service hostname for the endpoint's Region inside the VPC. A request to a public Regional API using that hostname can resolve to the private endpoint instead of the public API Gateway endpoint. The endpoint policy cannot make a public API reachable through the wrong network path.
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOrgPrincipalsToOrgResources",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "*",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "o-1234567890",
+          "aws:ResourceOrgID": "o-1234567890"
+        }
+      }
+    }
+  ]
+}
+```
 
-To diagnose the difference between deployments, compare the exact partner API hostname and Region with the `execute-api` endpoint Region, then resolve that hostname from each workload VPC. Private DNS for an endpoint in one Region does not automatically override default `execute-api` hostnames in other Regions.
+The internal order-processing API works, but the partner API call from us-east-1 EC2 fails. APAC continues to call the partner successfully.
 
-In this scenario, the US request fails while APAC succeeds. To determine whether Regional private DNS explains the difference, verify the partner API hostname and Region in both deployments.
+### Example inventory
+
+| Component | Region | Identifier / hostname |
+| --- | --- | --- |
+| US orders EC2 application | `us-east-1` | Private subnet in US application VPC |
+| Internal private REST API | `us-east-1` | API ID `a1b2c3d4e5`, stage `prod` |
+| US interface VPC endpoint | `us-east-1` | `vpce-0abc123def4567890`, service `com.amazonaws.us-east-1.execute-api` |
+| Partner public Regional REST API | `us-east-1` | API ID `p9q8r7s6t5`, stage `prod` |
+| APAC EC2 application | `ap-southeast-2` | Calls the US-hosted partner API; no APAC private API Gateway |
+
+**Original application requests:**
+
+```bash
+# us-east-1 EC2 -> our internal private order-processing API (works before the fix)
+curl "https://a1b2c3d4e5.execute-api.us-east-1.amazonaws.com/prod/orders"
+
+# us-east-1 EC2 -> partner's public fulfillment API (fails because private DNS routes the request through the organization-scoped VPCE)
+curl "https://p9q8r7s6t5.execute-api.us-east-1.amazonaws.com/prod/shipments"
+
+# APAC EC2 -> same US-hosted partner public API (works)
+curl "https://p9q8r7s6t5.execute-api.us-east-1.amazonaws.com/prod/shipments"
+```
+
+The examples omit application authentication headers and assume the requests otherwise have valid API authorization. All API IDs and VPCE IDs are fictional.
+
+### Why US fails while APAC works
+
+With private DNS enabled for the US `execute-api` VPCE, the default `*.execute-api.us-east-1.amazonaws.com` API Gateway hostnames resolve to the **private IP addresses of the US VPCE** from that VPC. This affects the partner's default hostname as well as our internal API hostname. The US partner request is directed to the VPCE instead of the public Regional API endpoint. A public Regional API cannot be invoked through this private API Gateway endpoint path; an endpoint policy change alone does not fix the DNS routing problem.
+
+The APAC application resolves the partner's `us-east-1` hostname publicly and reaches it through its configured outbound internet path. An `execute-api` endpoint's private DNS is regional: an endpoint in `ap-southeast-2` does not automatically override `execute-api.us-east-1.amazonaws.com`.
+
+**Troubleshoot from the actual workload environment:** confirm the exact URL, DNS resolver, VPC, and outbound path before attributing a failure to endpoint policy.
+
+```bash
+# Run on us-east-1 EC2 and APAC EC2; compare the returned addresses.
+getent ahostsv4 p9q8r7s6t5.execute-api.us-east-1.amazonaws.com
+
+# On us-east-1 EC2, also inspect our internal API hostname.
+getent ahostsv4 a1b2c3d4e5.execute-api.us-east-1.amazonaws.com
+
+# Inspect the US endpoint's actual DNS entries, private-DNS setting, and ENIs.
+aws ec2 describe-vpc-endpoints --region us-east-1 \
+  --vpc-endpoint-ids vpce-0abc123def4567890 \
+  --query 'VpcEndpoints[0].{PrivateDnsEnabled:PrivateDnsEnabled,DnsEntries:DnsEntries,NetworkInterfaceIds:NetworkInterfaceIds,PolicyDocument:PolicyDocument}'
+```
+
+Compare DNS results with the VPCE ENIs' private IP addresses. DNS results are evidence of resolution, not by themselves proof of a completed connection. Check the endpoint ENI security group, application egress, proxy configuration, flow logs, and relevant API Gateway response details as needed.
+
+### Resolution: disable broad private DNS and explicitly invoke our private API
+
+**1. Disable private DNS on the US `execute-api` endpoint.** Keep the interface VPCE, its endpoint policy, and the private API's resource policy. In the VPC console, modify `vpce-0abc123def4567890` and turn off **Enable private DNS names**. The equivalent CLI operation is:
+
+```bash
+aws ec2 modify-vpc-endpoint \
+  --region us-east-1 \
+  --vpc-endpoint-id vpce-0abc123def4567890 \
+  --no-private-dns-enabled
+```
+
+**2. Update only the US application's internal API invocation.** Find the **actual Regional VPCE-specific DNS name** under the endpoint's DNS entries. For illustration, suppose AWS returns:
+
+```text
+vpce-0abc123def4567890-abc12345.execute-api.us-east-1.vpce.amazonaws.com
+```
+
+The VPCE-specific hostname identifies **which endpoint** receives the HTTPS request. It does not, on its own, identify **which private REST API** to invoke. Supply our internal API ID in the `x-apigw-api-id` request header:
+
+```bash
+curl \
+  "https://vpce-0abc123def4567890-abc12345.execute-api.us-east-1.vpce.amazonaws.com/prod/orders" \
+  -H "x-apigw-api-id: a1b2c3d4e5"
+```
+
+Here, `vpce-0abc123def4567890` is the **interface endpoint ID**, `abc12345` is an **illustrative AWS-generated DNS suffix** (copy the real hostname from AWS), and `a1b2c3d4e5` is the **private API Gateway REST API ID**. The `/prod/orders` path selects the API stage and resource. Use normal authentication/authorization for the private API in addition to this routing header.
+
+**3. Leave the partner invocation unchanged.** With US VPCE private DNS disabled, the partner's original hostname resolves publicly again:
+
+```bash
+curl "https://p9q8r7s6t5.execute-api.us-east-1.amazonaws.com/prod/shipments"
+```
+
+us-east-1 EC2 still needs a working outbound path to the public API, for example NAT from its private subnet. The partner does **not** change its API, hostname, or configuration. APAC requires **no change**.
+
+### Before and after
+
+| Request from | Before | After |
+| --- | --- | --- |
+| US -> private orders API | Original API hostname resolves to US VPCE; works | VPCE-specific hostname **plus `x-apigw-api-id`**; works |
+| US -> public partner API | Partner hostname resolves to US VPCE; fails | Original partner hostname resolves publicly; uses NAT/internet egress |
+| APAC -> public partner API | Public resolution; works | Unchanged; works |
+
+**Security boundary:** This DNS fix does not relax authorization. The US VPCE policy must still allow the intended private API invocation, and the private REST API resource policy should continue restricting access to the approved VPCE (for example with `aws:SourceVpce`). The caller must also satisfy the API's configured authorization. VPCE policies govern requests that actually traverse the VPCE; they do not control the partner request once it uses the public path.
+
+**Operating at scale:** Multiple authorized private REST APIs in the same Region can use the same `execute-api` VPCE-specific hostname, with each request identifying its intended API. This avoids per-API private DNS mappings, but application configuration, endpoint policy scope, and API resource policies still need lifecycle management.
+
+**Validation:** After the change, verify from us-east-1 EC2 that (a) the internal request using the VPCE hostname and API ID succeeds, (b) the partner hostname no longer resolves to the US endpoint ENI addresses, and (c) the unchanged partner request succeeds through the expected public egress path. Verify APAC partner calls remain successful. Use actual AWS-generated DNS names and replace all illustrative identifiers.
 
 **AWS references**
 - [Create a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html)
-- [Invoke a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-api-test-invoke-url.html)
+- [Invoke a private API in API Gateway (VPCE-specific DNS and API ID header)](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-api-test-invoke-url.html)
+- [API Gateway resource policies for private APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies-aws-condition-keys.html)
 - [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
 
 ## 6. Centralized interface endpoints: Secrets Manager and DNS
