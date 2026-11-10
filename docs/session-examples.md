@@ -138,7 +138,7 @@ To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute
 }
 ```
 
-The internal order-processing API works, but the partner API call from us-east-1 EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
+The internal order-processing API works, but the partner API call from us-east-1 EC2 fails. APAC continues to call the partner successfully.
 
 ### Example inventory (illustrative identifiers)
 
