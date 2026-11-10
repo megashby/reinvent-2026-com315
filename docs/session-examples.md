@@ -115,7 +115,33 @@ For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker
 
 An EC2 orders application in a private subnet in **US East (N. Virginia), `us-east-1`**, calls two REST APIs: our organization's **private** API Gateway order-processing API and an independent partner's **public Regional** API Gateway fulfillment API. A second EC2 deployment in **Asia Pacific (Sydney), `ap-southeast-2`**, calls only the same partner API.
 
-We introduce an organization-scoped `com.amazonaws.us-east-1.execute-api` interface VPC endpoint in the US application VPC, with private DNS enabled. The internal order-processing API works, but the partner API call from US EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
+To improve our security posture, we introduce an `com.amazonaws.us-east-1.execute-api` interface VPC endpoint in the US application VPC and attach a VPC endpoint policy that restricts API invocation to principals in our AWS Organization. The policy also limits access through this endpoint to our approved internal order-processing API. We enable private DNS so the application can continue using the internal API's default `execute-api` hostname.
+
+**Example 3: Baseline organization-scoped API Gateway VPC endpoint policy**
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOrgPrincipalsToInternalPrivateAPI",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "execute-api:Invoke",
+      "Resource": "arn:aws:execute-api:us-east-1:111122223333:a1b2c3d4e5/*/*/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "o-1234567890"
+        }
+      }
+    }
+  ]
+}
+```
+
+Replace the example organization ID, API-owning AWS account ID, and API ID with your values. This illustrates the organization-principal boundary we've been using in the session, with an explicit approved-API resource scope. It assumes requests carry authenticated IAM principal context (for example, SigV4-signed requests); unsigned requests do not automatically inherit the EC2 instance profile's organization identity. The private API's resource policy and configured method authorization must independently allow the request. Validate the endpoint-policy conditions and authorization path for the actual API before deployment.
+
+ The internal order-processing API works, but the partner API call from US EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
 
 ### Example inventory (illustrative identifiers)
 
