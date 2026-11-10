@@ -117,6 +117,31 @@ An EC2 orders application in a private subnet in **US East (N. Virginia), `us-ea
 
 To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute-api` interface VPC endpoint in the US application VPC with a VPC endpoint policy intended to enforce our AWS Organization security perimeter. We enable private DNS for the endpoint. This change is intended to tighten access controls, but it also changes how `execute-api` hostnames resolve inside the VPC.
 
+**Example 3: Baseline organization-scoped VPC endpoint policy**
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOrgPrincipalsToOrgResources",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "*",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:PrincipalOrgID": "o-1234567890",
+          "aws:ResourceOrgID": "o-1234567890"
+        }
+      }
+    }
+  ]
+}
+```
+
+This is the session's baseline **organization identity and resource perimeter** pattern, rather than a policy hardcoded to the internal API ID. Replace `o-1234567890` with the organization's actual ID. It is illustrative: confirm that both condition keys are supplied and supported for the relevant API Gateway request context before deploying it. The endpoint policy does not itself grant access; API Gateway resource policies and the API's configured authorization still apply. The partner failure in this example is a **DNS/network-path issue**, not evidence that the baseline policy's organization conditions rejected a correctly routed public API call.
+
 The internal order-processing API works, but the partner API call from US EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
 
 ### Example inventory (illustrative identifiers)
