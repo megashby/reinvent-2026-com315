@@ -115,9 +115,7 @@ For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker
 
 An EC2 orders application in a private subnet in **US East (N. Virginia), `us-east-1`**, calls two REST APIs: our organization's **private** API Gateway order-processing API and an independent partner's **public Regional** API Gateway fulfillment API. A second EC2 deployment in **Asia Pacific (Sydney), `ap-southeast-2`**, calls only the same partner API.
 
-To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute-api` interface VPC endpoint in the US application VPC with a VPC endpoint policy intended to enforce our AWS Organization security perimeter. We enable private DNS for the endpoint. This change is intended to tighten access controls, but it also changes how `execute-api` hostnames resolve inside the VPC.
-
-**Example 3: Baseline organization-scoped VPC endpoint policy**
+To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute-api` interface VPC endpoint in the US application VPC with the VPC endpoint policy below to enforce our AWS Organization security perimeter. We enable private DNS for the endpoint. This change is intended to tighten access controls, but it also changes how `execute-api` hostnames resolve inside the VPC.
 
 ```json
 {
