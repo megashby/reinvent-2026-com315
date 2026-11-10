@@ -113,7 +113,7 @@ For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker
 
 ## 3. Unexpected network paths: API Gateway private DNS
 
-An EC2 orders application in a private subnet in **US East (N. Virginia), `us-east-1`**, calls two REST APIs: our organization's **private** API Gateway order-processing API and an independent partner's **public Regional** API Gateway fulfillment API. A second EC2 deployment in **Asia Pacific (Sydney), `ap-southeast-2`**, calls only the same partner API. APAC has **no private API Gateway resources** of its own.
+An EC2 orders application in a private subnet in **US East (N. Virginia), `us-east-1`**, calls two REST APIs: our organization's **private** API Gateway order-processing API and an independent partner's **public Regional** API Gateway fulfillment API. A second EC2 deployment in **Asia Pacific (Sydney), `ap-southeast-2`**, calls only the same partner API.
 
 We introduce an organization-scoped `com.amazonaws.us-east-1.execute-api` interface VPC endpoint in the US application VPC, with private DNS enabled. The internal order-processing API works, but the partner API call from US EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
 
