@@ -138,7 +138,7 @@ To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute
 }
 ```
 
-The internal order-processing API works, but the partner API call from US EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
+The internal order-processing API works, but the partner API call from us-east-1 EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
 
 ### Example inventory (illustrative identifiers)
 
@@ -153,10 +153,10 @@ The internal order-processing API works, but the partner API call from US EC2 fa
 **Original application requests:**
 
 ```bash
-# US EC2 -> our internal private order-processing API (works before the fix)
+# us-east-1 EC2 -> our internal private order-processing API (works before the fix)
 curl "https://a1b2c3d4e5.execute-api.us-east-1.amazonaws.com/prod/orders"
 
-# US EC2 -> partner's public fulfillment API (fails after private DNS is enabled)
+# us-east-1 EC2 -> partner's public fulfillment API (fails after private DNS is enabled)
 curl "https://p9q8r7s6t5.execute-api.us-east-1.amazonaws.com/prod/shipments"
 
 # APAC EC2 -> same US-hosted partner public API (works)
@@ -174,10 +174,10 @@ The APAC application resolves the partner's `us-east-1` hostname publicly and re
 **Troubleshoot from the actual workload environment:** confirm the exact URL, DNS resolver, VPC, and outbound path before attributing a failure to endpoint policy.
 
 ```bash
-# Run on US EC2 and APAC EC2; compare the returned addresses.
+# Run on us-east-1 EC2 and APAC EC2; compare the returned addresses.
 getent ahostsv4 p9q8r7s6t5.execute-api.us-east-1.amazonaws.com
 
-# On US EC2, also inspect our internal API hostname.
+# On us-east-1 EC2, also inspect our internal API hostname.
 getent ahostsv4 a1b2c3d4e5.execute-api.us-east-1.amazonaws.com
 
 # Inspect the US endpoint's actual DNS entries, private-DNS setting, and ENIs.
@@ -221,7 +221,7 @@ Here, `vpce-0abc123def4567890` is the **interface endpoint ID**, `abc12345` is a
 curl "https://p9q8r7s6t5.execute-api.us-east-1.amazonaws.com/prod/shipments"
 ```
 
-US EC2 still needs a working outbound path to the public API, for example NAT from its private subnet. The partner does **not** change its API, hostname, or configuration. APAC requires **no change**.
+us-east-1 EC2 still needs a working outbound path to the public API, for example NAT from its private subnet. The partner does **not** change its API, hostname, or configuration. APAC requires **no change**.
 
 ### Before and after
 
@@ -235,7 +235,7 @@ US EC2 still needs a working outbound path to the public API, for example NAT fr
 
 **Operating at scale:** Multiple authorized private REST APIs in the same Region can use the same `execute-api` VPCE-specific hostname, with each request identifying its intended API. This avoids per-API private DNS mappings, but application configuration, endpoint policy scope, and API resource policies still need lifecycle management.
 
-**Validation:** After the change, verify from US EC2 that (a) the internal request using the VPCE hostname and API ID succeeds, (b) the partner hostname no longer resolves to the US endpoint ENI addresses, and (c) the unchanged partner request succeeds through the expected public egress path. Verify APAC partner calls remain successful. Use actual AWS-generated DNS names and replace all illustrative identifiers.
+**Validation:** After the change, verify from us-east-1 EC2 that (a) the internal request using the VPCE hostname and API ID succeeds, (b) the partner hostname no longer resolves to the US endpoint ENI addresses, and (c) the unchanged partner request succeeds through the expected public egress path. Verify APAC partner calls remain successful. Use actual AWS-generated DNS names and replace all illustrative identifiers.
 
 **AWS references**
 - [Create a private API in API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html)
