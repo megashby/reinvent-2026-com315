@@ -140,7 +140,7 @@ To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute
 
 The internal order-processing API works, but the partner API call from us-east-1 EC2 fails. APAC continues to call the partner successfully.
 
-### Example inventory (illustrative identifiers)
+### Example inventory
 
 | Component | Region | Identifier / hostname |
 | --- | --- | --- |
