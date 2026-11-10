@@ -138,8 +138,6 @@ To improve our security posture, we introduce a `com.amazonaws.us-east-1.execute
 }
 ```
 
-This is the session's baseline **organization identity and resource perimeter** pattern, rather than a policy hardcoded to the internal API ID. Replace `o-1234567890` with the organization's actual ID. It is illustrative: confirm that both condition keys are supplied and supported for the relevant API Gateway request context before deploying it. The endpoint policy does not itself grant access; API Gateway resource policies and the API's configured authorization still apply. The partner failure in this example is a **DNS/network-path issue**, not evidence that the baseline policy's organization conditions rejected a correctly routed public API call.
-
 The internal order-processing API works, but the partner API call from US EC2 fails. APAC continues to call the partner successfully. In the illustrated comparison, APAC's DNS/network configuration does not intercept the partner's `us-east-1` hostname; even if an APAC `execute-api` VPCE exists, its regional private DNS does not override the US hostname.
 
 ### Example inventory (illustrative identifiers)
