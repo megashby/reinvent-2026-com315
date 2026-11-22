@@ -1,16 +1,16 @@
 # Examples from the COM315 session
 
-These standalone examples explain the request context, endpoint behavior, policy JSON, troubleshooting steps, and relevant AWS documentation for selected COM315 scenarios. Example numbers match the session's reference numbering; omitted numbers correspond to scenarios not covered in this document.
+These standalone examples explain the request context, endpoint behavior, policy JSON, troubleshooting steps, and relevant AWS documentation for selected COM315 scenarios. Some data-plane operations are not evaluated by VPC endpoint policies; the policies below apply only to requests traversing endpoints that support them. Scenario numbers follow the current presentation. The DynamoDB principal-scoping and shared-VPC examples are not yet documented here.
 
-## 1. Unexpected identities: unsigned S3 bootstrap download
+## 1. Unexpected identities and resources: external S3 bootstrap download
 
-**Scenario.** An EC2 instance in a private subnet has an instance profile belonging to the organization's AWS account. It downloads a bootstrap artifact from S3 through a gateway endpoint with an organization-scoped endpoint policy. An AWS CLI download works, but a direct `curl https://example-bucket.s3.amazonaws.com/bootstrap.sh` returns 403.
+**Scenario.** An EC2 instance in a private subnet has an instance profile belonging to our AWS Organization. During initialization, user data downloads `bootstrap.sh` from an S3 bucket owned by an account **outside our organization**, in the same Region, through an S3 gateway endpoint. After applying an organization-scoped endpoint policy, new instances fail to bootstrap when a plain `wget` download receives `403 AccessDenied`; existing instances are unaffected.
 
-**Why the requests differ.** The AWS CLI normally obtains credentials from its provider chain and signs the request. A plain `curl` invocation does not automatically obtain the instance profile credentials or sign the request. If the URL does not itself carry authorization, the HTTP request is anonymous, so there is no organization principal context to satisfy `aws:PrincipalOrgID`. The instance's role and network location do not automatically become the request's signing identity.
+**Why the request fails.** A plain `wget` invocation does not automatically retrieve instance profile credentials or sign the request. Without URL-based authorization, this S3 request is anonymous and has no `aws:PrincipalOrgID` context (**WHO**). The external S3 bucket also does not satisfy our organization's `aws:ResourceOrgID` requirement (**WHAT**). Because the bucket is in the same Region and the route table directs S3 traffic through the gateway endpoint, the endpoint policy evaluates the request (**HOW**).
 
-**What this illustrates.** A policy evaluates the principal on the actual request, not the identity attached to the compute environment. The preferred approach is to use a properly signed download rather than broadly exempt requests lacking organization-principal context.
+**What this illustrates.** The endpoint policy evaluates the actual request's principal and resource, not the identity attached to the EC2 instance. An approved external bootstrap object requires an explicit exception to both organizational restrictions. Prefer a signed, least-privilege retrieval mechanism where practical, but signing as our instance role alone would not make an external bucket satisfy `aws:ResourceOrgID`.
 
-**Example 1: S3 gateway VPC endpoint policy.** It allows organization principals to access organization resources and includes a separate, object-scoped exception for requests without organization-principal context.
+**Example 1: S3 gateway VPC endpoint policy.** It allows organization principals to access organization resources and adds a narrowly object-scoped exception for the approved external bootstrap script.
 
 ```json
 {
@@ -34,18 +34,13 @@ These standalone examples explain the request context, endpoint behavior, policy
       "Effect": "Allow",
       "Principal": "*",
       "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::example-bucket/bootstrap.sh",
-      "Condition": {
-        "Null": {
-          "aws:PrincipalOrgID": "true"
-        }
-      }
+      "Resource": "arn:aws:s3:::external-bootstrap-bucket/bootstrap.sh"
     }
   ]
 }
 ```
 
-**Technical behavior.** The first statement matches signed requests from principals in the specified AWS Organization to resources with the matching resource-organization context. The second statement matches `s3:GetObject` for the specified object when `aws:PrincipalOrgID` is absent. That includes unsigned requests and authenticated principals lacking this context key; it is **not anonymous-only**. The VPC endpoint policy does not independently grant S3 object access: bucket/object permissions and applicable S3 Block Public Access controls still apply. The safer operational fix for the bootstrap case is a signed CLI/SDK request. Replace `<my-org-id>` with a real organization ID and validate condition-key availability before deployment.
+**Technical behavior.** The first statement matches signed requests from principals in the specified AWS Organization to resources with the matching resource-organization context. The second statement allows `s3:GetObject` through this endpoint for the single approved external object without requiring either organization condition. **This exception is not anonymous-only:** any principal otherwise authorized to retrieve that object can match the endpoint statement. The external bucket owner must independently allow the download, and S3 Block Public Access and other applicable controls still apply. If the download is intentionally unsigned, the bucket must permit the relevant anonymous access. Prefer authenticated, tightly scoped retrieval when feasible. Replace `<my-org-id>` with a real `o-` organization ID and validate policy conditions before deployment.
 
 **AWS references**
 - [S3 request authentication](https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html)
@@ -111,13 +106,13 @@ For the **VPC endpoint policies**, the workload's ECR API (`ecr.api`) and Docker
 - [Amazon ECR VPC endpoints and first-pull considerations](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
 - [Using VPC endpoint policies to control Amazon ECR access](https://aws.amazon.com/blogs/containers/using-vpc-endpoint-policies-to-control-amazon-ecr-access/)
 
-## 4. Forward access sessions: Secrets Manager and KMS
+## 3. Forward access sessions: Secrets Manager and KMS
 
 EC2 applications use instance profile IAM roles to retrieve Secrets Manager secrets in the same AWS account, which belongs to the AWS Organization. The applications call Secrets Manager through a Secrets Manager interface VPC endpoint. After a security policy rollout, some applications receive `AccessDenied` when calling the Secrets Manager `GetSecretValue` API. Other applications in the same VPC continue to retrieve secrets successfully. Both the successful and failed `GetSecretValue` requests reach Secrets Manager through the same Secrets Manager interface VPC endpoint.
 
 The differentiating factor is the KMS key used to encrypt each secret. Requests for secrets encrypted with the AWS managed KMS key `aws/secretsmanager` succeed, while requests for secrets encrypted with the affected customer managed KMS key fail. As part of the security policy rollout mentioned above, the security team added an explicit Deny to the customer managed KMS key policy to enforce an organization-owned VPC endpoint requirement for KMS decrypt requests.
 
-**Example 7: KMS key policy that blocks the downstream request**
+**Scenario 3: KMS key policy that blocks the downstream request**
 
 The following two Deny statements illustrate the key-policy change that causes the failure. The first denies `kms:Decrypt` for principals outside the organization, except direct AWS service principals. The second denies `kms:Decrypt` when the request does not come through a VPC endpoint owned by the organization, again excepting direct AWS service principals. `o-1234567890` is a placeholder for the AWS Organizations ID. This JSON contains only the relevant Deny statements, not a complete deployable key policy; the key also requires appropriate Allow statements.
 
@@ -167,7 +162,7 @@ For the downstream `kms:Decrypt` request, `aws:VpceOrgID` is absent because the 
 
 A second policy attempt changes the conditions without resolving the failure. It removes the direct AWS service-principal exception from `DenyExternalPrincipals` and replaces the endpoint Deny with `DenyOrgPrincipalsOutsideOrgVPCE`. That second statement explicitly selects principals in the organization and denies their `kms:Decrypt` requests when `aws:VpceOrgID` does not match the organization.
 
-**Example 7: Revised KMS key policy that still blocks the downstream request**
+**Scenario 3: Revised KMS key policy that still blocks the downstream request**
 
 ```json
 {
@@ -263,7 +258,7 @@ For a FAS request, `aws:ViaAWSService` is `true`, so the revised `DenyOutsideOrg
 ---
 
 These examples reproduce the relevant illustrative policy JSON, but some examples contain only Deny statements and are not complete deployable authorization policies. Other scenarios may require additional permissions, policies, and environment-specific statements. For broader documentation, see [AWS official references](aws-references.md).
-## 5. Unexpected network paths: API Gateway private DNS
+## 4. Unexpected network paths: API Gateway private DNS
 
 An EC2 orders application in a private subnet in **US East (N. Virginia), `us-east-1`**, calls two REST APIs: our organization's **private** API Gateway order-processing API and an independent partner's **public Regional** API Gateway fulfillment API. A second EC2 deployment in **Asia Pacific (Sydney), `ap-southeast-2`**, calls only the same partner API.
 
@@ -395,11 +390,11 @@ us-east-1 EC2 still needs a working outbound path to the public API, for example
 - [API Gateway resource policies for private APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-resource-policies-aws-condition-keys.html)
 - [Access AWS services through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html)
 
-## 6. Centralized interface endpoints: Secrets Manager and DNS
+## 5. Centralized interface endpoints: Secrets Manager and DNS
 
 An EC2 application in a workload VPC accesses Secrets Manager through an interface endpoint hosted in a shared services VPC. The application has the required IAM permissions, but `GetSecretValue` returns `AccessDenied` after the secret's resource policy is restricted to the centralized endpoint.
 
-**Example 6: Secrets Manager resource policy**
+**Scenario 5: Secrets Manager resource policy**
 
 The following Secrets Manager resource policy denies `GetSecretValue` when the request does not carry the approved endpoint ID in `aws:SourceVpce`:
 
