@@ -45,7 +45,8 @@ _Bio coming soon._
 _Bio coming soon._
 
 **LinkedIn:** [Meg Ashby](https://www.linkedin.com/in/margueriteashby227716133/)  
-**GitHub:** [@megashby](https://github.com/megashby)
+**GitHub:** [@megashby](https://github.com/megashby)  
+**Website:** [megashby.com](https://megashby.com)
 
 </td>
 </tr>
