@@ -1,6 +1,6 @@
 # Examples from the COM315 session
 
-These standalone examples explain the request context, endpoint behavior, policy JSON, troubleshooting steps, and relevant AWS documentation for selected COM315 scenarios. Some data-plane operations are not evaluated by VPC endpoint policies; the policies below apply only to requests traversing endpoints that support them. Scenario numbers follow the current presentation. The DynamoDB principal-scoping and shared-VPC examples are not yet documented here.
+These standalone examples explain the request context, endpoint behavior, policy JSON, troubleshooting steps, and relevant AWS documentation for selected COM315 scenarios. Some data-plane operations are not evaluated by VPC endpoint policies; the policies below apply only to requests traversing endpoints that support them. Scenario numbers follow the current presentation. This guide covers five selected scenarios from the chalk talk. Replace illustrative identifiers with your own values and validate permissions and service-specific behavior before applying any policy.
 
 ## 1. Unexpected identities and resources: external S3 bootstrap download
 
