@@ -2,7 +2,7 @@
 
 **AWS re:Invent 2026 · COM315 · Chalk talk**
 
-Companion reference materials for COM315. **Draft, private working repository, not yet ready for attendee distribution.**
+Companion reference materials for AWS re:Invent 2026 session COM315. Use these examples, policy patterns, AWS documentation links, and troubleshooting guidance to revisit the scenarios discussed during the chalk talk.
 
 ## About the session
 
@@ -33,16 +33,15 @@ _Bio coming soon._
 <tr>
 <td width="160" valign="top">
 
-<!-- Replace with Meg's preferred speaker headshot if different -->
 <img src="https://github.com/megashby.png?size=300" alt="Meg Ashby's GitHub profile photo" width="150">
 
 </td>
 <td valign="top">
 
 ### Meg Ashby
-**Senior Security Engineer, AbnormalAI**
+**Senior Security Engineer, Abnormal AI | AWS Community Builder**
 
-_Bio coming soon._
+Meg Ashby is a Senior Security Engineer at Abnormal AI and an AWS Community Builder. She brings a cloud security practitioner's perspective to securing AWS environments, with a focus in this session on practical access controls, scoped VPC endpoint policies, and troubleshooting real-world security and connectivity challenges.
 
 **LinkedIn:** [Meg Ashby](https://www.linkedin.com/in/margueriteashby227716133/)  
 **GitHub:** [@megashby](https://github.com/megashby)  
@@ -54,7 +53,10 @@ _Bio coming soon._
 
 ## Resources
 
+Start with the session examples, then use the policy patterns and troubleshooting checklist to explore how the controls apply to your own environment.
+
 - [Session examples and policy JSON](docs/session-examples.md)
+- [Understanding the five VPC endpoint types](docs/endpoint-types.md)
 - [AWS official documentation and examples](docs/aws-references.md)
 - [Endpoint policy patterns and caveats](docs/endpoint-policy-patterns.md)
 - [Troubleshooting checklist](docs/troubleshooting.md)
