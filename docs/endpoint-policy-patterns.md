@@ -1,6 +1,6 @@
 # Endpoint policy patterns and caveats
 
-> **Work in progress:** These are design notes, not copy-paste production policies.
+> **Usage guidance:** These patterns are illustrative, not complete production policies. Adapt them to your environment and validate service support, request context, permissions, and legitimate dependencies before deployment.
 
 ## Start with the default
 
