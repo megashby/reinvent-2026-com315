@@ -248,6 +248,60 @@ Compared with the initial policy, the final policy restores the direct AWS servi
 
 For a FAS request, `aws:ViaAWSService` is `true`, so the revised `DenyOutsideOrgVPCEExceptFAS` statement does not deny it. `aws:PrincipalIsAWSService` instead identifies requests made directly by AWS service principals; it does not identify FAS requests. This exception removes one explicit Deny, but does **not** grant `kms:Decrypt`: the EC2 role still needs applicable IAM permissions, and the KMS key policy must allow the operation. Where appropriate, constrain service-mediated decrypts with `kms:ViaService` and carefully scoped principals and encryption context. Confirm `aws:VpceOrgID` support for the service and request path before relying on that condition.
 
+### Narrowing the network exception to Secrets Manager
+
+The preceding policy illustrates the generic FAS mechanism. If Secrets Manager is the only intended service-mediated dependency, replace the generic FAS exception with the KMS-specific `kms:ViaService` condition. For example, assuming us-east-1:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyExternalPrincipals",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:PrincipalOrgID": "o-1234567890"
+        },
+        "Bool": {
+          "aws:PrincipalIsAWSService": "false"
+        }
+      }
+    },
+    {
+      "Sid": "DenyOutsideOrgVPCEExceptSecretsManager",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEqualsIfExists": {
+          "aws:VpceOrgID": "o-1234567890",
+          "kms:ViaService": "secretsmanager.us-east-1.amazonaws.com"
+        },
+        "BoolIfExists": {
+          "aws:PrincipalIsAWSService": "false"
+        }
+      }
+    }
+  ]
+}
+```
+
+The two negated string conditions in the network Deny are ANDed. A direct IAM request outside an approved endpoint has no `kms:ViaService` and remains denied. A Secrets Manager FAS request in us-east-1 matches the approved service, so the network Deny does not apply; other FAS requests without approved endpoint context remain denied. The identity Deny is unchanged, as is the separate direct AWS service-principal exception. This is not a Secrets Manager-only key: direct IAM requests through approved endpoints can still be authorized. These are Deny statements for `kms:Decrypt` only, not a complete key policy. Substitute the actual organization ID and service Region, and retain appropriate Allow permissions. See [kms:ViaService](https://docs.aws.amazon.com/kms/latest/developerguide/conditions-kms.html#conditions-kms-via-service) and [Secrets Manager encryption](https://docs.aws.amazon.com/secretsmanager/latest/userguide/security-encryption.html).
+
+| Request context | Generic FAS exception | Secrets Manager-specific exception |
+| --- | --- | --- |
+| In-org role through in-org VPCE | Not denied | Not denied |
+| In-org role through public endpoint | Denied | Denied |
+| In-org role via Secrets Manager FAS in us-east-1 | Not denied | Not denied |
+| In-org role via other FAS without approved VPCE context | Not denied | Denied |
+| External role via Secrets Manager FAS | Denied | Denied |
+| Direct AWS service principal | Not denied | Not denied |
+
 **AWS references**
 - [Forward access sessions](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_forward_access_sessions.html)
 - [AWS global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
