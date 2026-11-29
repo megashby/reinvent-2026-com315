@@ -248,6 +248,20 @@ Compared with the initial policy, the final policy restores the direct AWS servi
 
 For a FAS request, `aws:ViaAWSService` is `true`, so the revised `DenyOutsideOrgVPCEExceptFAS` statement does not deny it. `aws:PrincipalIsAWSService` instead identifies requests made directly by AWS service principals; it does not identify FAS requests. This exception removes one explicit Deny, but does **not** grant `kms:Decrypt`: the EC2 role still needs applicable IAM permissions, and the KMS key policy must allow the operation. Where appropriate, constrain service-mediated decrypts with `kms:ViaService` and carefully scoped principals and encryption context. Confirm `aws:VpceOrgID` support for the service and request path before relying on that condition.
 
+The following table summarizes the two explicit Deny statements for `kms:Decrypt`. It assumes the organization ID is replaced with the actual organization ID and the relevant context keys are supported. A request that is not denied still requires applicable Allow permissions.
+
+| Request context | Identity Deny | Network Deny | Result |
+| --- | --- | --- | --- |
+| In-org IAM role via in-org VPCE | No | No | Not denied |
+| In-org IAM role via public endpoint | No | Yes | Denied |
+| In-org IAM role via external VPCE | No | Yes | Denied |
+| External IAM role via in-org VPCE | Yes | No | Denied |
+| In-org IAM role via Secrets Manager FAS | No | No | Not denied |
+| External IAM role via Secrets Manager FAS | Yes | No | Denied |
+| Direct AWS service principal | No | No | Not denied |
+
+The FAS exception is not specific to Secrets Manager: it excludes any FAS request from the network Deny, but the identity Deny still applies to the original IAM principal. For this example, the downstream request has `aws:PrincipalOrgID` set to the original role's organization, `aws:PrincipalIsAWSService` set to `false`, `aws:ViaAWSService` set to `true`, and no `aws:VpceOrgID`. Direct AWS service-principal exceptions may also require confused deputy protections where applicable. These statements constrain only `kms:Decrypt`, not every KMS operation.
+
 **AWS references**
 - [Forward access sessions](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_forward_access_sessions.html)
 - [AWS global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
