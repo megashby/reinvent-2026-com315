@@ -97,7 +97,7 @@ The second statement permits `s3:GetObject` for the approved bucket when the pre
 
 ### Debugging the external signing identity
 
-Ordinary CloudTrail data events in the workload account may not show a request signed by the external registry against its own S3 bucket. Enable [CloudTrail network activity events](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html) in the S3 endpoint owner's account for the relevant service and supported request path. Look for `VpceAccessDenied` and correlate the endpoint ID, API operation and available caller account information with the failed download. This can help distinguish an endpoint policy rejection from other S3 authorization failures. See [the troubleshooting guide](troubleshooting.md#cloudtrail-network-activity-events) for an example selector and coverage limitations. Do not log or share complete presigned URLs, which contain authorization material.
+Ordinary CloudTrail data events in the workload account may not show a request signed by the external registry against its own S3 bucket. Enable [CloudTrail network activity events](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html) in the S3 endpoint owner's account for the relevant service and supported request path. Look for `VpceAccessDenied` and correlate the endpoint ID, API operation and available caller account information with the failed download. This can help distinguish an endpoint policy rejection from other S3 authorization failures. See [the troubleshooting guide](troubleshooting.md#cloudtrail-network-activity-events) for an example selector and coverage limitations.
 
 ### How ECR pull-through cache changes the policy requirements
 
