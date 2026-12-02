@@ -35,6 +35,9 @@ Curated AWS documentation and examples for COM315. Endpoint policy support and c
 - [CloudTrail network activity events](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html): Configure endpoint-owner logging for supported services and filter endpoint policy rejections with `VpceAccessDenied`.
 - [CloudTrail event examples](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-events.html): Network activity event records, including cross-account caller and endpoint-owner context.
 
+- [IAM Access Troubleshooter launch announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/iam-access-troubleshooter/): November 2026 introduction of request authorization diagnostics.
+- [Troubleshoot access denied errors using authorization IDs](https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied-authorization-id.html): Authorization details, permissions, supported operations and limitations; consult current coverage before relying on endpoint policy diagnostics.
+
 ## DNS and private connectivity
 
 - [Amazon API Gateway private APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html): Private API connectivity through interface endpoints and private DNS considerations.
