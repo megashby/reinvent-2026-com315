@@ -59,6 +59,20 @@ In CloudTrail, edit a trail's network activity event settings and select the rel
 }
 ```
 
+### IAM Access Troubleshooter (November 2026)
+
+For supported access-denied responses containing an authorization ID, use IAM Access Troubleshooter to inspect the recorded authorization context and policy evaluation results, including VPC endpoint authorization checks and endpoint policies where supported. Follow the console link in the error or retrieve the details using a supported AWS CLI version:
+
+```bash
+aws iam-toolbox get-request-authorization-details \\
+    --region us-east-1 \\
+    --authorization-id <authorization-id>
+```
+
+Use the Region associated with the authorization ID and appropriate permissions. This complements WHO / WHAT / HOW investigation: inspect the actual principal, action, resource, evaluated context and policy results rather than assuming the workload identity or policy responsible. It does not establish DNS or routing behavior for requests that never reach authorization.
+
+Coverage is limited by service, API, Region and request type. Anonymous requests and service-on-behalf-of requests are excluded; cross-organization visibility is restricted. Consult the [current AWS documentation](https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied-authorization-id.html) for eligibility and supported operations. Continue using CloudTrail network activity events, DNS and network evidence where appropriate.
+
 ## 3. Isolate the failure safely
 
 1. Choose a **known-good** and a **failing** request with the same network path and as few changed variables as possible.
