@@ -27,6 +27,42 @@ For cross-Region issues, compare the actual request hostname and Region with the
 | Condition keys? | Inspect exact `StringEquals`, `StringNotEquals`, `IfExists`, and `Null` conditions; confirm key applicability to that request | A missing org key is not a value of “outside org”; negated operators and `IfExists` can match unexpectedly |
 | Other controls? | Compare applicable IAM identity/resource policies, SCPs, RCPs, permissions boundaries, and endpoint policy | There is no universal fixed SCP→RCP→IAM→VPCE→resource evaluation order; explicit Deny wins where applicable |
 
+### CloudTrail network activity events
+
+Enable network activity events in the VPC endpoint owner's account to investigate supported API requests through its endpoints, including requests signed by external accounts. Unlike ordinary management or data events, these records provide endpoint-owner visibility. A recorded `VpceAccessDenied` identifies an endpoint policy rejection, rather than a generic authorization failure.
+
+In CloudTrail, edit a trail's network activity event settings and select the relevant service. For S3 endpoint denials, an illustrative advanced event selector is:
+
+```json
+{
+  "Name": "S3 endpoint denials",
+  "FieldSelectors": [
+    {
+      "Field": "eventCategory",
+      "Equals": [
+        "NetworkActivity"
+      ]
+    },
+    {
+      "Field": "eventSource",
+      "Equals": [
+        "s3.amazonaws.com"
+      ]
+    },
+    {
+      "Field": "errorCode",
+      "Equals": [
+        "VpceAccessDenied"
+      ]
+    }
+  ]
+}
+```
+
+Optionally filter by `vpcEndpointId`. Preserve existing selectors when updating a trail. Reproduce the failure and correlate timestamp, request ID, endpoint ID, API operation and available identity/account information. Inspect resource details when present; the record does not necessarily identify an exact policy statement or expose every condition key.
+
+Enable logging explicitly before testing; it is not on by default and incurs charges. Check supported services, Regions and endpoint/request coverage in the [AWS documentation](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html). Missing events alone are not proof that a request bypassed the endpoint. This is diagnostic logging, not an audit-only policy mode.
+
 ## 3. Isolate the failure safely
 
 1. Choose a **known-good** and a **failing** request with the same network path and as few changed variables as possible.
