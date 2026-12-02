@@ -95,6 +95,10 @@ The second statement permits `s3:GetObject` for the approved bucket when the pre
 - [S3 gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-s3.html)
 - [IAM global condition context keys](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)
 
+### Debugging the external signing identity
+
+Ordinary CloudTrail data events in the workload account may not show a request signed by the external registry against its own S3 bucket. Enable [CloudTrail network activity events](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html) in the S3 endpoint owner's account for the relevant service and supported request path. Look for `VpceAccessDenied` and correlate the endpoint ID, API operation and available caller account information with the failed download. This can help distinguish an endpoint policy rejection from other S3 authorization failures. See [the troubleshooting guide](troubleshooting.md#cloudtrail-network-activity-events) for an example selector and coverage limitations.
+
 ### How ECR pull-through cache changes the policy requirements
 
 This example assumes a **direct pull** from the external registry, not an ECR pull-through cache. If the team instead configures an Amazon ECR pull-through cache rule for a supported upstream registry, the workload pulls from a repository URI in **its own ECR private registry**. Amazon ECR retrieves and caches the upstream image, so the workload no longer needs to make the same direct registry download request or follow that registry's S3 presigned URL. This changes the requests that traverse the workload VPC's endpoints.

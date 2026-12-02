@@ -30,6 +30,11 @@ Curated AWS documentation and examples for COM315. Endpoint policy support and c
 - [Amazon ECR interface endpoints](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html): ECR API, Docker registry, and related image-pull dependencies.
 - [AWS service authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/reference.html): Service actions, resource types, and condition keys; use it to check what a service exposes rather than assuming all IAM keys apply.
 
+## Endpoint troubleshooting and observability
+
+- [CloudTrail network activity events](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html): Configure endpoint-owner logging for supported services and filter endpoint policy rejections with `VpceAccessDenied`.
+- [CloudTrail event examples](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-events.html): Network activity event records, including cross-account caller and endpoint-owner context.
+
 ## DNS and private connectivity
 
 - [Amazon API Gateway private APIs](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-private-apis.html): Private API connectivity through interface endpoints and private DNS considerations.
