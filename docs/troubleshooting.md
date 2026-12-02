@@ -59,10 +59,6 @@ In CloudTrail, edit a trail's network activity event settings and select the rel
 }
 ```
 
-Optionally filter by `vpcEndpointId`. Preserve existing selectors when updating a trail. Reproduce the failure and correlate timestamp, request ID, endpoint ID, API operation and available identity/account information. Inspect resource details when present; the record does not necessarily identify an exact policy statement or expose every condition key.
-
-Enable logging explicitly before testing; it is not on by default and incurs charges. Check supported services, Regions and endpoint/request coverage in the [AWS documentation](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html). Missing events alone are not proof that a request bypassed the endpoint. This is diagnostic logging, not an audit-only policy mode.
-
 ## 3. Isolate the failure safely
 
 1. Choose a **known-good** and a **failing** request with the same network path and as few changed variables as possible.
